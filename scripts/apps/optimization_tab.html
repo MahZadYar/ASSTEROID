@@ -368,7 +368,13 @@ function setup(htmlComponent) {
     });
     htmlComponent.addEventListener("OptimaSaved", function(event) {
         var d = event.Data || {};
-        appendLog("Saved " + (d.count || 0) + " optima to DB (" + (d.total || 0) + " total).");
+        var msg = "Saved " + (d.count || 0) + " optima to DB";
+        if (typeof d.overwritten === "number" && typeof d.appended === "number") {
+            msg += " (" + d.overwritten + " overwritten, " + d.appended + " added; " + (d.total || 0) + " total)";
+        } else {
+            msg += " (" + (d.total || 0) + " total)";
+        }
+        appendLog(msg + ".");
         setStatus("done", "Saved to DB");
     });
     htmlComponent.addEventListener("DbOptimaData", function(event) {
@@ -1537,6 +1543,8 @@ function saveOptimaToDb() {
     }
     var cfg = collectConfig();
     cfg.seeds = seeds;
+    var chkOverwrite = document.getElementById("chkOverwriteMatchingOptima");
+    cfg.overwriteMatching = chkOverwrite ? chkOverwrite.checked : true;
     window.htmlComponent.sendEventToMATLAB("SaveOptimaToDb", cfg);
 }
 
@@ -2106,6 +2114,9 @@ function toggleAllDbOptima(masterCb) {
                         <button id="btnUpdate" class="btn-secondary" onclick="updateSeeds()">Update Plot</button>
                         <span class="spacer"></span>
                         <button id="btnSaveToDb" class="btn-primary" onclick="saveOptimaToDb()">Save to DB</button>
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.9em; color:var(--text-secondary); margin-left:6px; cursor:pointer;" title="When checked, re-optimizing with the same Optimized Metric and Tag/Name overwrites matching rows in db.Optima instead of appending duplicates">
+                            <input type="checkbox" id="chkOverwriteMatchingOptima" checked> Overwrite matching
+                        </label>
                         <div style="display:inline-flex; align-items:center; gap:8px; margin-left:8px;">
                             <span style="font-size:0.9em; color:var(--text-secondary);">Format:</span>
                             <label style="font-size:0.9em;"><input type="radio" name="exportFormat" value="mat" checked> MAT</label>

@@ -632,6 +632,9 @@ classdef OptimizeController < handle
 
         function saveOptimaToDb(obj, d)
             % SAVEOPTIMATODB Persist selected optima to session.db.Optima.
+            %   When overwriteMatching is true (default), any existing row(s)
+            %   with identical optimizedMetric and basinTag are overwritten
+            %   in-place instead of appending duplicate rows.
             seeds = d;
             if isstruct(d) && isfield(d, "seeds")
                 seeds = d.seeds;
@@ -641,6 +644,8 @@ classdef OptimizeController < handle
                 return;
             end
             if iscell(seeds), seeds = [seeds{:}]; end
+
+            overwriteMatching = obj.safeBool(d, "overwriteMatching", true);
 
             baseMetric = obj.safeStr(d, "metric", "");
             if strlength(baseMetric) == 0
@@ -665,10 +670,14 @@ classdef OptimizeController < handle
                     "basinTag", string.empty(0,1), "optimizedMetric", string.empty(0,1));
             end
 
+            nowStr = string(datetime("now", "Format", "yyyy-MM-dd HH:mm:ss"));
             nSaved = 0;
+            nOverwritten = 0;
+            nAppended = 0;
+
             for i = 1:numel(seeds)
                 s = seeds(i);
-                p = NaN; r = NaN; tag = "";
+                p = NaN; r = NaN; tag = ""; val = NaN;
                 if isfield(s, "period"), p = double(s.period);
                 elseif isfield(s, "P"), p = double(s.P);
                 elseif isfield(s, "p"), p = double(s.p); end
@@ -678,14 +687,69 @@ classdef OptimizeController < handle
                 elseif isfield(s, "r"), r = double(s.r); end
 
                 if isfield(s, "tag"), tag = string(s.tag);
-                elseif isfield(s, "Tag"), tag = string(s.Tag); end
+                elseif isfield(s, "Tag"), tag = string(s.Tag);
+                elseif isfield(s, "basinTag"), tag = string(s.basinTag); end
+
+                if isfield(s, "Value"), val = double(s.Value);
+                elseif isfield(s, "metricValue"), val = double(s.metricValue);
+                elseif isfield(s, "value"), val = double(s.value); end
 
                 if ~isfinite(p) || ~isfinite(r), continue; end
 
-                db_.Optima.period(end+1,1) = p;
-                db_.Optima.radius(end+1,1) = r;
-                db_.Optima.basinTag(end+1,1) = tag;
-                db_.Optima.optimizedMetric(end+1,1) = canonicalMetric;
+                nPrev = numel(db_.Optima.period);
+                matchIdx = [];
+                if overwriteMatching && nPrev > 0
+                    matchMask = (string(db_.Optima.optimizedMetric(:)) == string(canonicalMetric)) ...
+                              & (string(db_.Optima.basinTag(:)) == string(tag));
+                    matchIdx = find(matchMask);
+                end
+
+                if ~isempty(matchIdx)
+                    targetIdx = matchIdx(1);
+                    db_.Optima.period(targetIdx, 1) = p;
+                    db_.Optima.radius(targetIdx, 1) = r;
+                    db_.Optima.basinTag(targetIdx, 1) = tag;
+                    db_.Optima.optimizedMetric(targetIdx, 1) = canonicalMetric;
+                    if isfield(db_.Optima, "metricVariant") && numel(db_.Optima.metricVariant) == nPrev
+                        db_.Optima.metricVariant(targetIdx, 1) = string(metricVariant);
+                    end
+                    if isfield(db_.Optima, "metricValue") && numel(db_.Optima.metricValue) == nPrev
+                        db_.Optima.metricValue(targetIdx, 1) = val;
+                    end
+                    if isfield(db_.Optima, "timestamp") && numel(db_.Optima.timestamp) == nPrev
+                        db_.Optima.timestamp(targetIdx, 1) = nowStr;
+                    end
+                    if numel(matchIdx) > 1
+                        keep = true(nPrev, 1);
+                        keep(matchIdx(2:end)) = false;
+                        fns = fieldnames(db_.Optima);
+                        for f = 1:numel(fns)
+                            if numel(db_.Optima.(fns{f})) == nPrev
+                                db_.Optima.(fns{f}) = db_.Optima.(fns{f})(keep);
+                            end
+                        end
+                    end
+                    nOverwritten = nOverwritten + 1;
+                else
+                    idxNew = nPrev + 1;
+                    db_.Optima.period(idxNew, 1) = p;
+                    db_.Optima.radius(idxNew, 1) = r;
+                    db_.Optima.basinTag(idxNew, 1) = tag;
+                    db_.Optima.optimizedMetric(idxNew, 1) = canonicalMetric;
+                    if isfield(db_.Optima, "metricVariant") && numel(db_.Optima.metricVariant) == nPrev
+                        db_.Optima.metricVariant(idxNew, 1) = string(metricVariant);
+                    end
+                    if isfield(db_.Optima, "metricValue") && numel(db_.Optima.metricValue) == nPrev
+                        db_.Optima.metricValue(idxNew, 1) = val;
+                    end
+                    if isfield(db_.Optima, "timestamp") && numel(db_.Optima.timestamp) == nPrev
+                        db_.Optima.timestamp(idxNew, 1) = nowStr;
+                    end
+                    if isfield(db_.Optima, "sourceMode") && numel(db_.Optima.sourceMode) == nPrev
+                        db_.Optima.sourceMode(idxNew, 1) = "ASSTEROID_Optimize";
+                    end
+                    nAppended = nAppended + 1;
+                end
                 nSaved = nSaved + 1;
             end
 
@@ -697,7 +761,9 @@ classdef OptimizeController < handle
             end
 
             totalOptima = numel(db_.Optima.period);
-            obj.sendToHTML("OptimaSaved", struct("count", nSaved, "total", totalOptima));
+            obj.sendToHTML("OptimaSaved", struct( ...
+                "count", nSaved, "overwritten", nOverwritten, ...
+                "appended", nAppended, "total", totalOptima));
             obj.sendDbOptimaToPanel();
         end
 
