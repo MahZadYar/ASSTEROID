@@ -14,7 +14,7 @@ Previous implementations had a critical architectural issue: different models co
 
 **Solution:** Implement an explicit model flag system that saves preprocessing configuration at training time and ensures all inference paths respect these flags.
 
-### Physics Feature Schemas (current default: `v3_physics`, ASSTEROID ≥ 6.3)
+### Physics Feature Schemas (current default: `v3_physics`, ASSTEROID ≥ 6.3; optional dual-frame `v4_ray`, ASSTEROID ≥ 7.3)
 
 The v1 log/ratio pipeline described below is retained for legacy models. New models use a self-describing **physics schema** built by `buildPhysicsFeatures.m` from the same five raw columns `[p_um, r_um, lambda_um, n, k]`, z-scored with train-split statistics stored in `model.featureSchema` (`FeatureNames`, `FeatureMean`, `FeatureStd`); `ensureModelFlags` rebinds `model.normalize` to `standardizeModelFeatures` on load, so training, dense prediction and `dlgradient` optimization share one code path.
 
@@ -29,6 +29,22 @@ The v1 log/ratio pipeline described below is retained for legacy models. New mod
 | 7 | `r_over_lambda` | `r_over_lambda` | `r ./ lambda` |
 | 8 | `log_g_norm` | `g_norm` | `log((P - 2r)./P)` vs `(P - 2r)./P` (lateral opening) |
 | 9 | — | `h_over_lambda` (optional, `IncludeVerticalGap`) | `h_gap ./ lambda` |
+
+**Co-Moving Dual-Frame Schema (`v4_ray`, ASSTEROID ≥ 7.3, 9 inputs, auto-selected for `"ray_tensor"`):**
+
+| # | Feature Name | Frame / Group | Physical Definition |
+|---|---|---|---|
+| 1 | `log_p_L` | Pump ($\lambda_L$) | $\ln(P / \lambda_L)$ (parameterized by `LaserWavelengthUm`, default `0.785` µm) |
+| 2 | `log_r_L` | Pump ($\lambda_L$) | $\ln(r / \lambda_L)$ |
+| 3 | `log_g_norm` | Shared geometry | $\ln((P - 2r)/P)$ (scale-invariant lateral gap) |
+| 4 | `log_p_R` | Stokes ($\lambda_R$) | $\ln(P / \lambda_R)$ |
+| 5 | `log_r_R` | Stokes ($\lambda_R$) | $\ln(r / \lambda_R)$ |
+| 6 | `s_shift` | Spectral shift | Logarithmic Stokes detuning from $\lambda_L$ (`s_shift == 0` at $\lambda_R = \lambda_L$) |
+| 7 | `eps1` | Dispersion | $n^2 - k^2$ at $\lambda_R$ |
+| 8 | `eps2` | Dispersion | $2nk$ at $\lambda_R$ |
+| 9 | `log_h_over_r` | Geometry scale | $\ln(h_{\text{gap}} / r)$ (`GapHeightUm`, default `0.005` µm) |
+
+In `prepare_training_dataset`, `"v4_ray"` pools training normalization statistics `(FeatureMean, FeatureStd)` across Pump/Stokes column pairs `[1, 4]` and `[2, 5]` and enforces zero-origin RMS scaling (`FeatureMean(6) = 0`) on `s_shift`, so at $\lambda = \lambda_L$ standardized Pump and Stokes coordinates are strictly identical (`Xs(:,1) == Xs(:,4)`, `Xs(:,2) == Xs(:,5)`, `Xs(:,6) == 0`). When training datasets are prepared, `sampleWeightsTrain` (bounded in `[0.25, 4.0]`, normalized to mean `1`) is also attached for optional inverse-density weighted (`SampleWeighting="idw"`) optimization in `train_surrogate_dnn`.
 
 Why v3: with a fixed particle–mirror gap (`h_gap` = 5 nm) the column `h_over_lambda` is a constant multiple of `1/lambda`, an almost exact quadratic of `log_lambda` over the Stokes window (R² > 0.99999), so it adds no information and is removed (`IncludeVerticalGap` is ignored with a warning for v3). The lateral gap enters logarithmically, which spreads the near-touching band `g_norm` ∈ [0.02, 0.10] over ~41 % of the standardized range instead of ~8 %. Physics-schema datasets also record per-target physical bounds (`targetTransform.BoundKind`, `LowerBound`, `UpperBound`) consumed by the bounded heads of the `gs_tensor` architecture (see `paper_to_code_reference.md` §7).
 

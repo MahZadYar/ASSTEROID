@@ -9,9 +9,21 @@ function [F, names] = buildPhysicsFeatures(base, schema)
 %                elementwise so automatic differentiation is preserved.
 %       schema - struct with fields
 %                  Name               (string, default "v2_physics")
-%                                     "v3_physics" | "v2_physics"
+%                                     "v4_ray" | "v3_physics" | "v2_physics"
+%                  LaserWavelengthUm  (double, default 0.785; v4 only)
 %                  IncludeVerticalGap (logical, default false; v2 only)
-%                  GapHeightUm        (double,  default 0.005; v2 only)
+%                  GapHeightUm        (double,  default 0.005; v2/v4)
+%
+%   Output columns (v4_ray, for co-moving dual-frame ray_tensor):
+%       1  log_p_L        log(P / lambda_L)         (stationary pump frame)
+%       2  log_r_L        log(r / lambda_L)         (stationary pump frame)
+%       3  log_g_norm     log((P - 2r) / P)         (log normalised lateral gap)
+%       4  log_p_R        log(P / lambda_R)         (co-moving Stokes frame)
+%       5  log_r_R        log(r / lambda_R)         (co-moving Stokes frame)
+%       6  s_shift        log(lambda_R / lambda_L)  (zero at lambda_R = lambda_L)
+%       7  eps1           n^2 - k^2                 (real permittivity)
+%       8  eps2           2 n k                     (dielectric loss)
+%       9  log_h_over_r   log(h_gap / r)            (fixed-gap scale-breaking ratio)
 %
 %   Output columns (v3_physics, default for new models since ASSTEROID 6.3):
 %       1  log_p          log(P)                    [µm]
@@ -49,12 +61,17 @@ schemaName = "v2_physics";
 if isfield(schema, "Name") && ~isempty(schema.Name)
     schemaName = string(schema.Name);
 end
+isV4 = schemaName == "v4_ray";
 isV3 = schemaName == "v3_physics";
 
-includeGap = ~isV3 && isfield(schema, "IncludeVerticalGap") && logical(schema.IncludeVerticalGap);
+includeGap = ~(isV3 || isV4) && isfield(schema, "IncludeVerticalGap") && logical(schema.IncludeVerticalGap);
 gapUm = 0.005;
-if isfield(schema, "GapHeightUm") && ~isempty(schema.GapHeightUm)
+if isfield(schema, "GapHeightUm") && ~isempty(schema.GapHeightUm) && isfinite(double(schema.GapHeightUm)) && double(schema.GapHeightUm) > 0
     gapUm = double(schema.GapHeightUm);
+end
+laserWlUm = 0.785;
+if isfield(schema, "LaserWavelengthUm") && ~isempty(schema.LaserWavelengthUm) && isfinite(double(schema.LaserWavelengthUm)) && double(schema.LaserWavelengthUm) > 0
+    laserWlUm = double(schema.LaserWavelengthUm);
 end
 
 if size(base, 2) ~= 5
@@ -69,6 +86,17 @@ n   = base(:, 4);
 k   = base(:, 5);
 
 gNorm = (p - 2 .* r) ./ p;
+if isV4
+    logGNorm = log(max(gNorm, 1e-6));
+    F = [log(p ./ laserWlUm), log(r ./ laserWlUm), logGNorm, ...
+         log(p ./ lam),       log(r ./ lam),       log(lam ./ laserWlUm), ...
+         n.^2 - k.^2,         2 .* n .* k,         log(gapUm ./ max(r, 1e-9))];
+    names = ["log_p_L", "log_r_L", "log_g_norm", ...
+             "log_p_R", "log_r_R", "s_shift", ...
+             "eps1", "eps2", "log_h_over_r"];
+    return;
+end
+
 if isV3
     % Floor protects the logarithm against touching/overlapping particles
     % (the design domain enforces g_norm >= 0.02).

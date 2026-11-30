@@ -15,7 +15,10 @@ function dataset = prepare_training_dataset(allData, ri, options)
 %   TargetFields    (default "auto") - spectral target names to train on;
 %                   "auto" discovers available 2D spectral targets in allData
 %                   (prioritising Abs, EF_max, EE_V, EE_S when present)
-%   FeatureSchema   (default "v3_physics") - "v3_physics" | "v2_physics" | "v1_legacy"
+%   FeatureSchema   (default "v3_physics") - "v4_ray" | "v3_physics" | "v2_physics" | "v1_legacy"
+%                   v4_ray: 9 co-moving dual-frame features [log(P/lamL),
+%                   log(r/lamL), log g_norm, log(P/lam), log(r/lam),
+%                   log(lam/lamL), eps1, eps2, log(h_gap/r)].
 %                   v3_physics: 8 features [log P, log r, log lambda, eps1, eps2,
 %                   P/lambda, r/lambda, log g_norm] (no h_gap/lambda, which is
 %                   redundant for a fixed gap). v2_physics: legacy 8/9 features.
@@ -46,7 +49,7 @@ arguments
     options.FeatureLogTransform (1,1) logical = true
     options.IncludeRatios (1,1) logical = true
     options.TargetLogTransform (1,1) logical = true
-    options.FeatureSchema (1,1) string {mustBeMember(options.FeatureSchema, ["v3_physics", "v2_physics", "v1_legacy"])} = "v3_physics"
+    options.FeatureSchema (1,1) string {mustBeMember(options.FeatureSchema, ["v4_ray", "v3_physics", "v2_physics", "v1_legacy"])} = "v3_physics"
     options.SplitMode (1,1) string {mustBeMember(options.SplitMode, ["geometry", "row"])} = "geometry"
     options.IncludeVerticalGap (1,1) logical = false
     options.GapHeightUm (1,1) double {mustBePositive} = 0.005
@@ -69,11 +72,12 @@ opts.SplitMode = options.SplitMode;
 opts.IncludeVerticalGap = options.IncludeVerticalGap;
 opts.GapHeightUm = options.GapHeightUm;
 opts.Seed = options.Seed;
-isV2 = ismember(opts.FeatureSchema, ["v2_physics", "v3_physics"]);   % any physics schema
-if opts.FeatureSchema == "v3_physics" && opts.IncludeVerticalGap
+opts.LaserWavelengthUm = localResolveLaserWavelengthUm(allData);
+isV2 = ismember(opts.FeatureSchema, ["v2_physics", "v3_physics", "v4_ray"]);   % any physics schema
+if ismember(opts.FeatureSchema, ["v3_physics", "v4_ray"]) && opts.IncludeVerticalGap
     warning('prepare_training_dataset:VerticalGapIgnored', ...
-        ['IncludeVerticalGap is ignored for FeatureSchema="v3_physics": with a fixed ', ...
-         'gap, h_gap/lambda is a constant multiple of 1/lambda and adds no information.']);
+        'IncludeVerticalGap is ignored for FeatureSchema="%s" (gap height enters directly or is omitted).', ...
+        opts.FeatureSchema);
     opts.IncludeVerticalGap = false;
 end
 if isV2
@@ -682,16 +686,45 @@ end
 end
 
 function dataset = localApplyPhysicsSchema(dataset, opts, targetLogActive) %#ok<INUSD>
-% v2/v3: physics features + z-scoring (features and targets), train-split stats only.
+% v2/v3/v4_ray: physics features + z-scoring (features and targets), train-split stats only.
 schema = struct();
 schema.Name = opts.FeatureSchema;
 schema.BaseInputs = ["p_um", "r_um", "lambda_um", "n", "k"];
 schema.IncludeVerticalGap = opts.IncludeVerticalGap && opts.FeatureSchema == "v2_physics";
 schema.GapHeightUm = opts.GapHeightUm;
+laserWlUm = 0.785;
+if isfield(opts, "LaserWavelengthUm") && isfinite(opts.LaserWavelengthUm) && opts.LaserWavelengthUm > 0
+    laserWlUm = opts.LaserWavelengthUm;
+elseif ~isempty(dataset.XTrain) && any(dataset.XTrain(:, 3) > 0)
+    laserWlUm = min(dataset.XTrain(:, 3));
+end
+schema.LaserWavelengthUm = laserWlUm;
+
 [Ftrain, names] = buildPhysicsFeatures(dataset.XTrain, schema);
 mu = mean(Ftrain, 1);
 sd = std(Ftrain, 0, 1);
 sd(~isfinite(sd) | sd < 1e-12) = 1;
+
+if opts.FeatureSchema == "v4_ray"
+    % Enforce identical shared-frame standardization across Pump (L) and Stokes (R)
+    % so u_L === u_R identically whenever lambda_R == lambda_L, and keep s_shift
+    % centered at exactly 0 at the laser line.
+    pooledP = [Ftrain(:, 1); Ftrain(:, 4)];
+    muP = mean(pooledP); sdP = std(pooledP, 0);
+    if ~isfinite(sdP) || sdP < 1e-12, sdP = 1; end
+    mu([1, 4]) = muP; sd([1, 4]) = sdP;
+
+    pooledR = [Ftrain(:, 2); Ftrain(:, 5)];
+    muR = mean(pooledR); sdR = std(pooledR, 0);
+    if ~isfinite(sdR) || sdR < 1e-12, sdR = 1; end
+    mu([2, 5]) = muR; sd([2, 5]) = sdR;
+
+    mu(6) = 0;
+    sRms = sqrt(mean(Ftrain(:, 6) .^ 2));
+    if ~isfinite(sRms) || sRms < 1e-6, sRms = 1; end
+    sd(6) = sRms;
+end
+
 schema.FeatureNames = names;
 schema.FeatureMean = mu;
 schema.FeatureStd = sd;
@@ -734,6 +767,81 @@ dataset.scale.targetStd = sdZ;
 dataset.FeatureLogTransform = true;
 dataset.IncludeRatios = false;
 dataset.InputSize = numel(names);
+dataset.sampleWeightsTrain = localComputeIdwSampleWeights(dataset.XTrain);
+end
+
+function laserWlUm = localResolveLaserWavelengthUm(allData)
+laserWlUm = 0.785;
+if isfield(allData, 'LaserWl') && ~isempty(allData.LaserWl)
+    vals = double(allData.LaserWl(:));
+    vals = vals(isfinite(vals) & vals > 0);
+    if ~isempty(vals)
+        w = median(vals);
+        if w > 10
+            w = w * 1e-3;
+        end
+        if isfinite(w) && w > 0
+            laserWlUm = w;
+            return;
+        end
+    end
+end
+if isfield(allData, 'lambda') && ~isempty(allData.lambda)
+    lams = double(allData.lambda(:));
+    lams = lams(isfinite(lams) & lams > 0);
+    if ~isempty(lams)
+        w = min(lams);
+        if w > 10
+            w = w * 1e-3;
+        end
+        if isfinite(w) && w > 0
+            laserWlUm = w;
+        end
+    end
+end
+end
+
+function wSample = localComputeIdwSampleWeights(Xraw)
+% Capped 2D inverse-density weights in (P, r) space normalized to mean 1.
+nSamples = size(Xraw, 1);
+if nSamples == 0
+    wSample = zeros(0, 1);
+    return;
+end
+if nSamples < 16
+    wSample = ones(nSamples, 1);
+    return;
+end
+geomKey = round(double(Xraw(:, 1:2)) * 1e6);
+[uKeys, ~, geomIdx] = unique(geomKey, 'rows');
+nGeom = size(uKeys, 1);
+if nGeom < 8
+    wSample = ones(nSamples, 1);
+    return;
+end
+uPR = double(uKeys) * 1e-6;
+nBins = min(32, max(8, round(sqrt(nGeom))));
+pMin = min(uPR(:, 1)); pMax = max(uPR(:, 1));
+rMin = min(uPR(:, 2)); rMax = max(uPR(:, 2));
+if pMax <= pMin || rMax <= rMin
+    wSample = ones(nSamples, 1);
+    return;
+end
+pEdges = linspace(pMin - 1e-9, pMax + 1e-9, nBins + 1);
+rEdges = linspace(rMin - 1e-9, rMax + 1e-9, nBins + 1);
+[counts, ~, ~, binP, binR] = histcounts2(uPR(:, 1), uPR(:, 2), pEdges, rEdges);
+k1 = [0.25, 0.5, 0.25];
+smoothC = conv2(k1, k1, double(counts), 'same');
+smoothC = conv2(k1, k1, smoothC, 'same');
+binP = min(max(binP, 1), nBins);
+binR = min(max(binR, 1), nBins);
+linIdx = sub2ind([nBins, nBins], binP, binR);
+rho = max(smoothC(linIdx), 0.1 * mean(smoothC(smoothC > 0)));
+wGeom = 1 ./ rho(:);
+wGeom = wGeom ./ mean(wGeom);
+wGeom = min(max(wGeom, 0.25), 4.0);
+wSample = wGeom(geomIdx);
+wSample = wSample ./ mean(wSample);
 end
 
 function [kind, lower, upper] = localTargetBounds(targetNames, logMask, YRaw)

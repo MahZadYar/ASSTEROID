@@ -81,8 +81,17 @@ if isfield(tt, "SmearingFactor") && ~isempty(tt.SmearingFactor)
 end
 
 model.TargetLogTransform = logMask;
-schemaName = string(schema.Name);          % "v2_physics" | "v3_physics"
-model.inputPreprocessing = "physics_" + extractBefore(schemaName, "_physics");  % "physics_v2" | "physics_v3"
+schemaName = string(schema.Name);          % "v2_physics" | "v3_physics" | "v4_ray"
+switch schemaName
+    case "v4_ray"
+        model.inputPreprocessing = "physics_v4_ray";
+    case "v3_physics"
+        model.inputPreprocessing = "physics_v3";
+    case "v2_physics"
+        model.inputPreprocessing = "physics_v2";
+    otherwise
+        model.inputPreprocessing = "physics_" + schemaName;
+end
 model.normalizeIncludesRatios = false;
 model.normalize = @(Xraw) standardizeModelFeatures(Xraw, schema);
 model.denormalize = @(Z) denormalizeModelTargets(Z, logMask, tt.Mean, tt.Std, logBase, smearingFactor);

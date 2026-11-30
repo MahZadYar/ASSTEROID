@@ -6,6 +6,13 @@ function [net, info] = buildSurrogateNetwork(numFeatures, numTargets, config, op
 %                                            TargetTransform=tt)
 %
 %   Architectures (config.architecture):
+%     "ray_tensor"    (v7.1) Co-Moving Dual-Frame Ray Tensor Network over the
+%                     9D v4_ray schema: evaluates a weight-shared 11-mode
+%                     atlas encoder E_mode(u) identically on stationary Pump
+%                     u_L and warped co-moving Stokes u_R~ via 'CBT' tensor
+%                     packing, cleanly separating single-wavelength targets
+%                     (Abs, EF_max) from two-frequency bilinear overlap targets
+%                     (EE_V, EE_S) with exact boundary reduction at lambda_L.
 %     "gs_tensor"     (default, v6.4) Geometry-Spectrum Factorized Tensor
 %                     Network: a lambda-blind Geometry Stem G(P, r)
 %                     (sliceLayer -> 2-stage MLP, 3 -> 64 -> 128)
@@ -58,6 +65,7 @@ arguments
     numTargets (1,1) double {mustBeInteger, mustBePositive}
     config = struct()
     options.FeatureNames (1,:) string = strings(1, 0)
+    options.TargetNames (1,:) string = strings(1, 0)
     options.TargetTransform = struct()
 end
 
@@ -70,8 +78,30 @@ info = struct();
 info.HeadSpecs = surrogateHeadSpecs(options.TargetTransform, numTargets);
 info.BoundedHeads = false;
 info.GeometryFeatureIdx = [];
+info.SingleWavelengthTargets = [];
+info.TwoFrequencyTargets = [];
 
 switch config.architecture
+    case "ray_tensor"
+        specs = info.HeadSpecs;
+        if config.boundedHeads && ~any([specs.Kind] ~= "none")
+            warning('buildSurrogateNetwork:NoBoundMetadata', ...
+                ['boundedHeads requested but the target transform carries no bound ', ...
+                 'metadata (Mean/Std); building unbounded heads.']);
+        end
+        if ~config.boundedHeads
+            [specs.Kind] = deal("none");
+        end
+        info.HeadSpecs = specs;
+        info.BoundedHeads = any([specs.Kind] ~= "none");
+        [net, rayMeta] = localBuildRayTensorNetwork(numFeatures, numTargets, config, specs, ...
+            options.FeatureNames, options.TargetNames);
+        info.SingleWavelengthTargets = rayMeta.SingleWavelengthTargets;
+        info.TwoFrequencyTargets = rayMeta.TwoFrequencyTargets;
+        info.AtlasWidths = config.atlasWidths;
+        info.DispWidth = config.dispWidth;
+        info.RayWarp = config.rayWarp;
+
     case {"gs_tensor", "lean_resnet"}
         if config.architecture == "gs_tensor"
             config.geometryFeatureIdx = localResolveGeometryIdx( ...
@@ -272,10 +302,10 @@ if numel(featureNames) ~= numFeatures
         'FeatureNames has %d entries but the network has %d input features.', ...
         numel(featureNames), numFeatures);
 end
-% Aliases keep v2_physics / v1_legacy datasets usable with gs_tensor.
+% Aliases keep v4_ray / v2_physics / v1_legacy datasets usable with gs_tensor.
 aliases = dictionary( ...
     ["log_p", "log_r", "log_g_norm"], ...
-    {["log_p", "p_um"], ["log_r", "r_um"], ["log_g_norm", "g_norm", "p_over_r"]});
+    {["log_p", "log_p_L", "p_um"], ["log_r", "log_r_L", "r_um"], ["log_g_norm", "g_norm", "p_over_r"]});
 idx = zeros(1, numel(requested));
 for j = 1:numel(requested)
     cands = requested(j);
@@ -371,6 +401,264 @@ else
         idx(j) = hit;
     end
     useSlice = (numel(idx) ~= numFeatures || ~isequal(idx, 1:numFeatures));
+end
+end
+
+%% ------------------------------------------------------------------------
+%  Co-Moving Dual-Frame Ray Tensor Network (ray_tensor, v7.1)
+%  ------------------------------------------------------------------------
+function [net, meta] = localBuildRayTensorNetwork(numFeatures, numTargets, config, specs, featureNames, targetNames)
+if isempty(featureNames) || numel(featureNames) ~= numFeatures
+    error('buildSurrogateNetwork:RayTensorRequiresV4Ray', ...
+        'ray_tensor requires FeatureNames (length %d) from the 9D v4_ray schema.', numFeatures);
+end
+featureNames = string(featureNames(:)');
+
+idxPL    = localFindRequiredFeature(featureNames, "log_p_L");
+idxRL    = localFindRequiredFeature(featureNames, "log_r_L");
+idxG     = localFindRequiredFeature(featureNames, "log_g_norm");
+idxPR    = localFindRequiredFeature(featureNames, "log_p_R");
+idxRR    = localFindRequiredFeature(featureNames, "log_r_R");
+idxShift = localFindRequiredFeature(featureNames, "s_shift");
+idxEps1  = localFindRequiredFeature(featureNames, "eps1");
+idxEps2  = localFindRequiredFeature(featureNames, "eps2");
+idxHR    = localFindRequiredFeature(featureNames, "log_h_over_r");
+
+singleWlNames = ["abs", "absorptance", "ecc", "ef_max", "e4_max", "m2_max", ...
+                 "e4", "m_vol", "m_surf", "m2_vol", "m2_surf", "e_vol", "e_surf"];
+targetNames = string(targetNames(:)');
+if numel(targetNames) == numTargets
+    isSingleWl = ismember(lower(strtrim(targetNames)), singleWlNames);
+else
+    isSingleWl = ([specs.Kind] == "sigmoid");
+end
+hasTwoFreq = any(~isSingleWl);
+
+meta = struct();
+meta.SingleWavelengthTargets = isSingleWl;
+meta.TwoFrequencyTargets = ~isSingleWl;
+
+normKind = config.normalization;
+actKind  = config.hiddenActivation;
+W        = config.modelWidth;
+W_atlas  = config.atlasWidths(end);
+W_disp   = config.dispWidth;
+
+net = dlnetwork;
+net = addLayers(net, featureInputLayer(numFeatures, Name="input"));
+
+% 1. Zero-at-lambda_L shift gate + narrow smooth dispersion stream
+net = addLayers(net, [
+    sliceLayer(1, idxShift, Name="shift_slice")
+    tanhLayer(Name="shift_gate")]);
+net = connectLayers(net, "input", "shift_slice");
+
+net = addLayers(net, [
+    sliceLayer(1, [idxShift, idxEps1, idxEps2, idxHR], Name="disp_slice")
+    fullyConnectedLayer(W_disp, Name="disp_fc1")
+    localNormLayer("disp_ln1", normKind)
+    localActLayer("disp_act1", actKind)
+    fullyConnectedLayer(W_disp, Name="disp_fc2")
+    localNormLayer("disp_ln2", normKind)
+    localActLayer("disp_act2", actKind)]);
+net = connectLayers(net, "input", "disp_slice");
+
+% 2. Co-moving Stokes coordinates (with optional zero-at-lambda_L ray warp)
+net = addLayers(net, sliceLayer(1, [idxPR, idxRR], Name="stokes_pr_slice"));
+net = addLayers(net, sliceLayer(1, idxG, Name="gap_slice"));
+net = connectLayers(net, "input", "stokes_pr_slice");
+net = connectLayers(net, "input", "gap_slice");
+
+net = addLayers(net, concatenationLayer(1, 2, Name="stokes_warped"));
+if config.rayWarp
+    net = addLayers(net, fullyConnectedLayer(2, Name="warp_fc", ...
+        WeightsInitializer="zeros", BiasInitializer="zeros"));
+    net = addLayers(net, multiplicationLayer(2, Name="warp_mult"));
+    net = addLayers(net, additionLayer(2, Name="stokes_pr_warped"));
+    net = connectLayers(net, "disp_act2", "warp_fc");
+    net = connectLayers(net, "warp_fc", "warp_mult/in1");
+    net = connectLayers(net, "shift_gate", "warp_mult/in2");
+    net = connectLayers(net, "stokes_pr_slice", "stokes_pr_warped/in1");
+    net = connectLayers(net, "warp_mult", "stokes_pr_warped/in2");
+    net = connectLayers(net, "stokes_pr_warped", "stokes_warped/in1");
+else
+    net = connectLayers(net, "stokes_pr_slice", "stokes_warped/in1");
+end
+net = connectLayers(net, "gap_slice", "stokes_warped/in2");
+
+% 3. Weight-shared 11-mode Atlas encoder E_mode(u)
+if hasTwoFreq
+    net = addLayers(net, sliceLayer(1, [idxPL, idxRL, idxG], Name="pump_slice"));
+    net = connectLayers(net, "input", "pump_slice");
+    net = addLayers(net, functionLayer(@rayPackFrames, NumInputs=2, Name="ray_pack", Formattable=true));
+    net = connectLayers(net, "pump_slice", "ray_pack/in1");
+    net = connectLayers(net, "stokes_warped", "ray_pack/in2");
+    atlasIn = "ray_pack";
+else
+    atlasIn = "stokes_warped";
+end
+
+atlasLayers = [];
+for s = 1:numel(config.atlasWidths)
+    Wa = config.atlasWidths(s);
+    atlasLayers = [atlasLayers
+        fullyConnectedLayer(Wa, Name=sprintf("atlas_fc%d", s))
+        localNormLayer(sprintf("atlas_ln%d", s), normKind)
+        localActLayer(sprintf("atlas_act%d", s), actKind)]; %#ok<AGROW>
+end
+net = addLayers(net, atlasLayers);
+net = connectLayers(net, atlasIn, "atlas_fc1");
+atlasPrev = sprintf("atlas_act%d", numel(config.atlasWidths));
+
+for k = 1:config.numAtlasBlocks
+    tag = sprintf("atlas_b%d", k);
+    if config.zeroInitResidualOut
+        outFc = fullyConnectedLayer(W_atlas, Name=tag + "_fc2", WeightsInitializer="zeros");
+    else
+        outFc = fullyConnectedLayer(W_atlas, Name=tag + "_fc2");
+    end
+    blk = [
+        fullyConnectedLayer(W_atlas, Name=tag + "_fc1")
+        localNormLayer(tag + "_ln1", normKind)
+        localActLayer(tag + "_act1", actKind)
+        outFc
+        additionLayer(2, Name=tag + "_add")];
+    net = addLayers(net, blk);
+    net = connectLayers(net, atlasPrev, tag + "_fc1");
+    net = connectLayers(net, atlasPrev, tag + "_add/in2");
+    atlasPrev = tag + "_add";
+end
+atlasOut = atlasPrev;
+
+if hasTwoFreq
+    net = addLayers(net, functionLayer(@rayUnpackPump, Name="atlas_unpack_L", Formattable=true));
+    net = addLayers(net, functionLayer(@rayUnpackStokes, Name="atlas_unpack_R", Formattable=true));
+    net = connectLayers(net, atlasOut, "atlas_unpack_L");
+    net = connectLayers(net, atlasOut, "atlas_unpack_R");
+    gRNode = "atlas_unpack_R";
+
+    % 4. Two-frequency Pump-Stokes Bilinear Interaction Core
+    net = addLayers(net, multiplicationLayer(2, Name="ps_hadamard"));
+    net = addLayers(net, concatenationLayer(1, 4, Name="ps_concat"));
+    net = connectLayers(net, "atlas_unpack_L", "ps_hadamard/in1");
+    net = connectLayers(net, "atlas_unpack_R", "ps_hadamard/in2");
+    net = connectLayers(net, "atlas_unpack_L", "ps_concat/in1");
+    net = connectLayers(net, "atlas_unpack_R", "ps_concat/in2");
+    net = connectLayers(net, "ps_hadamard", "ps_concat/in3");
+    net = connectLayers(net, "disp_act2", "ps_concat/in4");
+
+    net = addLayers(net, [
+        fullyConnectedLayer(W, Name="int_fc0")
+        localNormLayer("int_ln0", normKind)
+        localActLayer("int_act0", actKind)]);
+    net = connectLayers(net, "ps_concat", "int_fc0");
+    intPrev = "int_act0";
+
+    for k = 1:config.numBlocks
+        tag = sprintf("b%d_int", k);
+        if config.zeroInitResidualOut
+            outFc = fullyConnectedLayer(W, Name=tag + "_fc2", WeightsInitializer="zeros");
+        else
+            outFc = fullyConnectedLayer(W, Name=tag + "_fc2");
+        end
+        blk = [
+            fullyConnectedLayer(W, Name=tag + "_fc1")
+            localNormLayer(tag + "_ln1", normKind)
+            localActLayer(tag + "_act1", actKind)
+            outFc
+            additionLayer(2, Name=tag + "_add")];
+        net = addLayers(net, blk);
+        net = connectLayers(net, intPrev, tag + "_fc1");
+        net = connectLayers(net, intPrev, tag + "_add/in2");
+        intPrev = tag + "_add";
+    end
+    intOut = intPrev;
+else
+    gRNode = atlasOut;
+end
+
+% 5. Decoupled target-physics heads
+if numTargets >= 2
+    net = addLayers(net, concatenationLayer(1, numTargets, Name="concatOut"));
+end
+
+for i = 1:numTargets
+    headName = sprintf("h%d", i);
+    baseLayers = localBuildHeadLayers(headName + "_base", config.headHiddenSizes, 1, ...
+        normKind, actKind, "ln", "act");
+
+    if isSingleWl(i)
+        % Case A: Single-wavelength observable (g_R + tanh(s)*r_disp(g_R, d))
+        net = addLayers(net, baseLayers);
+        net = connectLayers(net, gRNode, headName + "_base_fc1");
+
+        net = addLayers(net, concatenationLayer(1, 2, Name=headName + "_disp_cat"));
+        net = connectLayers(net, gRNode, headName + "_disp_cat/in1");
+        net = connectLayers(net, "disp_act2", headName + "_disp_cat/in2");
+
+        dispRes = [
+            fullyConnectedLayer(W_disp, Name=headName + "_disp_fc1")
+            localNormLayer(headName + "_disp_ln1", normKind)
+            localActLayer(headName + "_disp_act1", actKind)
+            fullyConnectedLayer(1, Name=headName + "_disp_out", ...
+                WeightsInitializer="zeros", BiasInitializer="zeros")];
+        net = addLayers(net, dispRes);
+        net = connectLayers(net, headName + "_disp_cat", headName + "_disp_fc1");
+
+        net = addLayers(net, multiplicationLayer(2, Name=headName + "_disp_gate"));
+        net = connectLayers(net, headName + "_disp_out", headName + "_disp_gate/in1");
+        net = connectLayers(net, "shift_gate", headName + "_disp_gate/in2");
+
+        net = addLayers(net, additionLayer(2, Name=headName + "_out"));
+        net = connectLayers(net, headName + "_base_out", headName + "_out/in1");
+        net = connectLayers(net, headName + "_disp_gate", headName + "_out/in2");
+    else
+        % Case B: Two-frequency observable (0.5*(psi(g_L)+psi(g_R)) + tanh(s)*Phi_int)
+        baseLayers = [baseLayers
+            functionLayer(@rayAverageFrames, Name=headName + "_base_avg", Formattable=true)]; %#ok<AGROW>
+        net = addLayers(net, baseLayers);
+        net = connectLayers(net, atlasOut, headName + "_base_fc1");
+
+        ovW = max(32, round(config.headHiddenSizes(1) / 2));
+        ovRes = [
+            fullyConnectedLayer(ovW, Name=headName + "_ov_fc1")
+            localNormLayer(headName + "_ov_ln1", normKind)
+            localActLayer(headName + "_ov_act1", actKind)
+            fullyConnectedLayer(1, Name=headName + "_ov_out", ...
+                WeightsInitializer="zeros", BiasInitializer="zeros")];
+        net = addLayers(net, ovRes);
+        net = connectLayers(net, intOut, headName + "_ov_fc1");
+
+        net = addLayers(net, multiplicationLayer(2, Name=headName + "_ov_gate"));
+        net = connectLayers(net, headName + "_ov_out", headName + "_ov_gate/in1");
+        net = connectLayers(net, "shift_gate", headName + "_ov_gate/in2");
+
+        net = addLayers(net, additionLayer(2, Name=headName + "_out"));
+        net = connectLayers(net, headName + "_base_avg", headName + "_out/in1");
+        net = connectLayers(net, headName + "_ov_gate", headName + "_out/in2");
+    end
+
+    bLayers = localBoundLayers(headName, specs(i));
+    if ~isempty(bLayers)
+        net = addLayers(net, bLayers);
+        net = connectLayers(net, headName + "_out", bLayers(1).Name);
+        headEnd = bLayers(end).Name;
+    else
+        headEnd = headName + "_out";
+    end
+
+    if numTargets >= 2
+        net = connectLayers(net, headEnd, sprintf("concatOut/in%d", i));
+    end
+end
+end
+
+function idx = localFindRequiredFeature(featureNames, reqName)
+idx = find(featureNames == reqName, 1);
+if isempty(idx)
+    error('buildSurrogateNetwork:RayTensorRequiresV4Ray', ...
+        'ray_tensor requires v4_ray feature "%s" (available: [%s]).', ...
+        reqName, strjoin(featureNames, ', '));
 end
 end
 
@@ -517,6 +805,11 @@ config.gateBiasInit = 1;
 config.zeroInitResidualOut = true;
 config.boundedHeads = true;
 config.hiddenActivation = "gelu";
+% ray_tensor
+config.atlasWidths = [128, 256];
+config.numAtlasBlocks = 1;
+config.dispWidth = 32;
+config.rayWarp = true;
 % legacy resnet / tensor_resnet
 config.tensorRank = 512;
 config.fc1a = 256;
@@ -538,9 +831,9 @@ if isstruct(configIn)
 end
 
 config.architecture = lower(string(config.architecture));
-if ~ismember(config.architecture, ["gs_tensor", "lean_resnet", "resnet", "tensor_resnet"])
+if ~ismember(config.architecture, ["ray_tensor", "gs_tensor", "lean_resnet", "resnet", "tensor_resnet"])
     error('train_sers_dnn:NetworkConfig', ...
-        'Network config architecture must be "gs_tensor", "lean_resnet", "resnet" or "tensor_resnet" (got "%s").', ...
+        'Network config architecture must be "ray_tensor", "gs_tensor", "lean_resnet", "resnet" or "tensor_resnet" (got "%s").', ...
         config.architecture);
 end
 isLegacy = ismember(config.architecture, ["resnet", "tensor_resnet"]);
@@ -669,6 +962,16 @@ else
         error('train_sers_dnn:NetworkConfig', ...
             'hiddenActivation must be "gelu", "swish" or "tanh" (got "%s").', config.hiddenActivation);
     end
+
+    % Resolve ray_tensor options
+    if isfield(configIn, 'atlasWidths') && ~isempty(configIn.atlasWidths)
+        config.atlasWidths = localPosIntVec(configIn.atlasWidths, 'atlasWidths');
+    else
+        config.atlasWidths = config.specWidths;
+    end
+    config.numAtlasBlocks = localNonNegInt(config.numAtlasBlocks, 'numAtlasBlocks');
+    config.dispWidth = localPosInt(config.dispWidth, 'dispWidth');
+    config.rayWarp = logical(config.rayWarp);
 end
 end
 

@@ -91,7 +91,7 @@ arguments
     options.Verbose             (1,1) logical = true
     options.Holdout             (1,1) double  {mustBeBetween(options.Holdout,0,1)} = 0.2
     options.ValSplit            (1,1) double  {mustBeBetween(options.ValSplit,0,1)} = 0.5
-    options.FeatureSchema       (1,1) string  {mustBeMember(options.FeatureSchema, ["v3_physics", "v2_physics", "v1_legacy"])} = "v3_physics"
+    options.FeatureSchema       (1,1) string  {mustBeMember(options.FeatureSchema, ["v4_ray", "v3_physics", "v2_physics", "v1_legacy"])} = "v3_physics"
     options.SplitMode           (1,1) string  {mustBeMember(options.SplitMode, ["geometry", "row"])} = "geometry"
     options.IncludeOptimaSim    (1,1) logical = false
     options.OptimaSimSplit      (1,1) string  {mustBeMember(options.OptimaSimSplit, ["stratified", "train_only"])} = "stratified"
@@ -107,6 +107,7 @@ arguments
     options.TargetLogTransform  (1,1) logical = true
     options.Optimizer            (1,1) string = "adam"
     options.LossFunction         (1,1) string = "mse"
+    options.SampleWeighting      (1,1) string {mustBeMember(options.SampleWeighting, ["none", "idw"])} = "none"
     options.LearnRateSchedule    (1,1) string = "polynomial"
     options.LearnRateDropFactor  (1,1) double = 0.85
     options.LearnRateDropPeriod  (1,1) double {mustBePositive, mustBeInteger} = 5
@@ -203,6 +204,7 @@ end
     cfg.targetLogTransform  = options.TargetLogTransform;
     cfg.optimizer           = options.Optimizer;
     cfg.lossFunction        = options.LossFunction;
+    cfg.sampleWeighting     = options.SampleWeighting;
     cfg.learnRateSchedule   = options.LearnRateSchedule;
     cfg.learnRateDropFactor = options.LearnRateDropFactor;
     cfg.learnRateDropPeriod = options.LearnRateDropPeriod;

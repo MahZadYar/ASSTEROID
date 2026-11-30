@@ -46,6 +46,7 @@ arguments
     options.Verbose (1,1) logical = true
     options.Optimizer (1,1) string = "adam"
     options.LossFunction (1,1) string = "mse"
+    options.SampleWeighting (1,1) string {mustBeMember(options.SampleWeighting, ["none", "idw"])} = "none"
     options.LearnRateSchedule (1,1) string = "polynomial"
     options.LearnRateDropFactor (1,1) double = 0.1
     options.LearnRateDropPeriod (1,1) double {mustBePositive, mustBeInteger} = 10
@@ -98,6 +99,7 @@ opts.TargetLossWeights = options.TargetLossWeights;
 opts.Verbose = options.Verbose;
 opts.Optimizer = options.Optimizer;
 opts.LossFunction = options.LossFunction;
+opts.SampleWeighting = lower(options.SampleWeighting);
 opts.LearnRateSchedule = options.LearnRateSchedule;
 opts.LearnRateDropFactor = options.LearnRateDropFactor;
 opts.LearnRateDropPeriod = options.LearnRateDropPeriod;
@@ -242,7 +244,8 @@ end
 netInfo = struct();
 if isempty(opts.Layers)
     [netCandidate, netInfo] = buildSurrogateNetwork(numFeatures, numTargets, opts.NetworkConfig, ...
-        FeatureNames=string(dataset.featureNames), TargetTransform=targetTransformForNet);
+        FeatureNames=string(dataset.featureNames), TargetNames=string(dataset.targetNames), ...
+        TargetTransform=targetTransformForNet);
     opts.NetworkConfig = netInfo.Config;
 else
     netCandidate = opts.Layers;
@@ -305,6 +308,35 @@ if strcmpi(resolvedExecEnv, "auto")
     end
 end
 
+% Sample weighting (IDW in 2D (P, r) space) embeds weights as column numTargets+1
+useIdwWeights = (opts.SampleWeighting == "idw") ...
+    && isfield(dataset, 'sampleWeightsTrain') ...
+    && numel(dataset.sampleWeightsTrain) == size(YTrain, 1);
+if opts.SampleWeighting == "idw" && ~useIdwWeights
+    warning('train_sers_dnn:MissingSampleWeights', ...
+        'SampleWeighting="idw" requested but dataset.sampleWeightsTrain is unavailable; using uniform weights.');
+elseif useIdwWeights && isBatchSolver
+    warning('train_sers_dnn:BatchSolverSampleWeights', ...
+        'SampleWeighting="idw" is only supported for stochastic solvers; using uniform weights for %s.', solverType);
+    useIdwWeights = false;
+end
+
+YTrainForNet = YTrain;
+validationDataForNet = validationData;
+if useIdwWeights
+    wTr = double(dataset.sampleWeightsTrain(:));
+    wTr(~isfinite(wTr) | wTr <= 0) = 1;
+    YTrainForNet = [YTrain, wTr];
+    if ~isempty(XValidation)
+        validationDataForNet = {XValidation, [YValidation, ones(size(YValidation, 1), 1)]};
+    end
+    opts.TargetDataFormats = "BC";
+    if opts.Verbose
+        fprintf('  IDW spatial sample weighting active (min=%.2f, max=%.2f, mean=%.2f)\n', ...
+            min(wTr), max(wTr), mean(wTr));
+    end
+end
+
 % Build base options (common to all solvers)
 optionsArgs = {
     'ExecutionEnvironment', char(resolvedExecEnv), ...
@@ -326,8 +358,8 @@ optionsArgs = {
     'CategoricalTargetEncoding', char(opts.CategoricalTargetEncoding) ...
     };
 
-% Add metrics if not empty
-if ~isempty(trainMetricsList)
+% Add metrics if not empty (built-in 'rmse' expects numTargets columns, omit when extra weight col present)
+if ~isempty(trainMetricsList) && ~useIdwWeights
     optionsArgs(end+1:end+2) = {'Metrics', trainMetricsList};
 end
 
@@ -362,8 +394,8 @@ if isStochasticSolver
 end
 
 % Validation options (only if validation data exists)
-if ~isempty(validationData)
-    optionsArgs(end+1:end+2) = {'ValidationData', validationData};
+if ~isempty(validationDataForNet)
+    optionsArgs(end+1:end+2) = {'ValidationData', validationDataForNet};
     optionsArgs(end+1:end+2) = {'ValidationFrequency', opts.ValidationFrequency};
     if isfinite(opts.ValidationPatience) && opts.ValidationPatience > 0
         optionsArgs(end+1:end+2) = {'ValidationPatience', opts.ValidationPatience};
@@ -496,6 +528,9 @@ if ~isempty(opts.TargetLossWeights)
     weights = localValidateLossWeights(opts.TargetLossWeights, numTargets);
     lossFcn = localWrapWeightedLoss(opts.LossFunction, weights);
 end
+if useIdwWeights
+    lossFcn = localWrapSampleWeightedLoss(opts.LossFunction, weights, numTargets);
+end
 
 % Test network initialization with a small forward pass
 try
@@ -512,11 +547,12 @@ catch ME
 end
 
 % Test loss function if weighted
-if ~isempty(weights)
+if ~isempty(weights) || useIdwWeights
     try
         % Simulate dlarray layout: trainnet uses [nTargets x batch] internally
-        testTargets = YTrain(1:min(10, size(YTrain, 1)), :)';  % Transpose to [nTargets x batch]
-        testPredT = testPred';  % Also transpose predictions
+        nCheck = min(10, size(YTrainForNet, 1));
+        testTargets = YTrainForNet(1:nCheck, :)';
+        testPredT = testPred(1:nCheck, :)';
         testLoss = lossFcn(testPredT, testTargets);
         if ~isfinite(testLoss)
             error('Weighted loss function returns NaN/Inf');
@@ -530,7 +566,7 @@ if ~isempty(weights)
 end
 
 try
-    [net, trainInfo] = trainnet(XTrain, YTrain, netArchitecture, lossFcn, trainingOpts);
+    [net, trainInfo] = trainnet(XTrain, YTrainForNet, netArchitecture, lossFcn, trainingOpts);
 catch ME
     error('train_sers_dnn:TrainingFailed', 'trainnet failed: %s\n\nDiagnostics:\n  XTrain: [%d x %d], range [%.3g, %.3g]\n  YTrain: [%d x %d], range [%.3g, %.3g]\n  Network inputs: %d, outputs: %d', ...
         ME.message, size(XTrain, 1), size(XTrain, 2), min(XTrain(:)), max(XTrain(:)), ...
@@ -626,6 +662,7 @@ model.networkInfo = struct( ...
     'BoundedHeads', usesBoundedHeads, ...
     'BoundKinds', boundKinds, ...
     'LayerTypes', unique(arrayfun(@(L) string(class(L)), net.Layers))');
+model.sampleWeighting = opts.SampleWeighting;
 if isfield(dataset, "scale")
     model.scale = dataset.scale;
 else
@@ -738,7 +775,9 @@ try
 catch
     return;
 end
-if any(names == "geo_slice") && any(names == "b1_gate")
+if any(names == "ray_pack") || any(names == "atlas_fc1")
+    arch = "ray_tensor";
+elseif any(names == "geo_slice") && any(names == "b1_gate")
     arch = "gs_tensor";
 elseif any(names == "b1_fc_a")
     arch = "lean_resnet";
@@ -857,6 +896,37 @@ lossValues(useLinear) = linear(useLinear);
 loss = mean(lossValues, 'all');
 end
 
+function lossFcn = localWrapSampleWeightedLoss(baseLoss, targetWeights, numTargets)
+baseKey = lower(string(baseLoss));
+if ~isempty(targetWeights)
+    targetWeights = reshape(targetWeights, [], 1);
+end
+lossFcn = @(Y, Tfull) localSampleWeightedEval(Y, Tfull, baseKey, targetWeights, numTargets);
+end
+
+function loss = localSampleWeightedEval(Y, Tfull, baseKey, targetWeights, numTargets)
+T = Tfull(1:numTargets, :);
+wS = Tfull(numTargets + 1, :);
+diff = Y - T;
+switch baseKey
+    case "mse"
+        elemLoss = diff .^ 2;
+    case {"peak_mse", "peakmse", "peak-mse"}
+        peakWeight = 1 + 0.5 * (max(T, 0) .^ 2);
+        elemLoss = (diff .^ 2) .* peakWeight;
+    case "mae"
+        elemLoss = abs(diff);
+    otherwise
+        delta = 1;
+        absDiff = abs(diff);
+        elemLoss = min(0.5 * (absDiff .^ 2), delta * (absDiff - 0.5 * delta));
+end
+if ~isempty(targetWeights)
+    elemLoss = elemLoss .* targetWeights;
+end
+loss = mean(elemLoss .* wS, 'all');
+end
+
 function lossFcn = localWrapWeightedLoss(baseLoss, weights)
 weights = reshape(weights, [], 1);
 if ischar(baseLoss) || isstring(baseLoss)
@@ -948,6 +1018,7 @@ try
             end
             % Update bias in net.Learnables
             rowIdx = find((strcmp(string(learnables.Layer), sprintf('h%d_out', c)) | ...
+                           strcmp(string(learnables.Layer), sprintf('h%d_base_out', c)) | ...
                            strcmp(string(learnables.Layer), sprintf('head_%d_out', c))) & ...
                           strcmp(string(learnables.Parameter), "Bias"), 1);
             if ~isempty(rowIdx)

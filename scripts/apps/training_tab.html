@@ -263,14 +263,14 @@ function toggleFeatureSchema() {
         if (v2Box) v2Box.style.display = "block";
         if (v1Box) v1Box.style.display = "none";
     }
-    // v3: log lateral gap, no vertical-gap column; v2: linear gap + optional h/lambda
-    var isV3 = (schema === "v3_physics");
+    // v3/v4_ray: log lateral gap; v2: linear gap + optional h/lambda
+    var isLogGap = (schema === "v3_physics" || schema === "v4_ray");
     var badge = document.getElementById("physicsSchemaBadge");
     if (badge) badge.textContent = schema + " active";
     var gLog = document.getElementById("gapFeatureLog");
     var gLin = document.getElementById("gapFeatureLinear");
-    if (gLog) gLog.style.display = isV3 ? "inline" : "none";
-    if (gLin) gLin.style.display = isV3 ? "none" : "inline";
+    if (gLog) gLog.style.display = isLogGap ? "inline" : "none";
+    if (gLin) gLin.style.display = isLogGap ? "none" : "inline";
     var vgCard = document.getElementById("verticalGapCard");
     if (vgCard) vgCard.style.display = (schema === "v2_physics") ? "block" : "none";
     updateParamEstimate();
@@ -363,6 +363,7 @@ function collectConfig() {
         learningRate: num("learningRate"),
         optimizer: val("optimizer"),
         lossFunction: val("lossFunction"),
+        sampleWeighting: val("sampleWeighting") || "none",
         learnRateSchedule: val("learnRateSchedule"),
         learnRateDropFactor: num("learnRateDropFactor"),
         learnRateDropPeriod: num("learnRateDropPeriod"),
@@ -411,9 +412,12 @@ function collectConfig() {
         includeRatios: (val("featureSchema") === "v1_legacy") ? chk("includeRatios") : false,
         targetLogTransform: chk("targetLogTransform"),
         architecture: val("architecture") || "gs_tensor",
-        // gs_tensor / lean_resnet sizes
+        // ray_tensor / gs_tensor / lean_resnet sizes
         modelWidth: num("modelWidth") || 256,
         numBlocks: isNaN(parseInt(val("numBlocks"), 10)) ? 2 : parseInt(val("numBlocks"), 10),
+        numAtlasBlocks: isNaN(parseInt(val("numAtlasBlocks"), 10)) ? 1 : parseInt(val("numAtlasBlocks"), 10),
+        dispWidth: num("dispWidth") || 32,
+        rayWarp: chk("rayWarp"),
         geoWidth: num("geoWidth") || 128,
         geoDepth: isNaN(parseInt(val("geoDepth"), 10)) ? 2 : parseInt(val("geoDepth"), 10),
         specFeatures: val("specFeatures") || "all",
@@ -442,14 +446,34 @@ var LAST_ARCH_FAMILY = "gs";
 function toggleArchitectureMode() {
     var arch = val("architecture") || "gs_tensor";
     var legacy = isLegacyArch(arch);
+    var isRay = (arch === "ray_tensor");
     var gsBox = document.getElementById("gsArchContainer");
     var legacyBox = document.getElementById("legacyArchContainer");
     var rankRow = document.getElementById("tensorRankRow");
     var geoRow = document.getElementById("geoSizeRow");
+    var rayRow = document.getElementById("rayArchRow");
+    var specRow = document.getElementById("specFeaturesRow");
+    var descEl = document.getElementById("archSummaryBanner");
     if (gsBox) gsBox.style.display = legacy ? "none" : "block";
     if (legacyBox) legacyBox.style.display = legacy ? "block" : "none";
     if (rankRow) rankRow.style.display = (arch === "tensor_resnet") ? "block" : "none";
     if (geoRow) geoRow.style.display = (arch === "gs_tensor") ? "flex" : "none";
+    if (rayRow) rayRow.style.display = isRay ? "flex" : "none";
+    if (specRow) specRow.style.display = isRay ? "none" : "block";
+    if (descEl) {
+        if (isRay) {
+            descEl.innerHTML = "Co-moving dual-frame architecture: shares one 11-mode atlas encoder across stationary Pump (<code>P/&lambda;<sub>L</sub></code>, <code>r/&lambda;<sub>L</sub></code>) and warped co-moving Stokes (<code>P/&lambda;<sub>R</sub></code>, <code>r/&lambda;<sub>R</sub></code>) frames so dense <code>&lambda;<sub>L</sub></code> structure propagates linearly along constant-<code>D/P</code> rays across sparse inter-order gaps.";
+        } else {
+            descEl.innerHTML = "A &lambda;-blind geometry encoder G(P, r) (<code>sliceLayer</code> of ln P, ln r, ln g<sub>norm</sub>) multiplicatively gates a spectral-geometric residual stream: h<sub>k</sub> = h<sub>k&minus;1</sub> + W<sub>o</sub>[a<sub>k</sub> &odot; s<sub>k</sub>(G)]. Identity skips only; heads are physically bounded (sigmoid for Abs, softplus for log-EE).";
+        }
+    }
+    if (isRay) {
+        var fsEl = document.getElementById("featureSchema");
+        if (fsEl && fsEl.value !== "v4_ray") {
+            fsEl.value = "v4_ray";
+            toggleFeatureSchema();
+        }
+    }
     // Swap the head-width default when switching between architecture families,
     // unless the user customised it.
     var family = legacy ? "legacy" : "gs";
@@ -473,6 +497,8 @@ function updateParamEstimate() {
         var F;
         if (schema === "v1_legacy") {
             F = chk("includeRatios") ? 8 : 5;
+        } else if (schema === "v4_ray") {
+            F = 9;
         } else {
             F = 8 + ((schema === "v2_physics" && chk("includeVerticalGap")) ? 1 : 0);
         }
@@ -500,6 +526,26 @@ function updateParamEstimate() {
             }
             total += fc(c, b);                                                   // proj2
             total += multi ? T * headParams(b + F, 1) : headParams(b + F, T);
+        } else if (arch === "ray_tensor") {
+            var W = num("modelWidth") || 256;
+            var W_mid = Math.round(W / 2);
+            var nb = parseInt(val("numBlocks"), 10); if (isNaN(nb)) nb = 2;
+            var nab = parseInt(val("numAtlasBlocks"), 10); if (isNaN(nab)) nab = 1;
+            var D = num("dispWidth") || 32;
+            var warp = chk("rayWarp");
+            // Dispersion stream: 4 -> D -> D (+ optional warp 2)
+            total = fc(4, D) + ln(D) + fc(D, D) + ln(D) + (warp ? fc(D, 2) : 0);
+            // Weight-shared 11-mode atlas encoder: 3 -> W/2 -> W + nab residual blocks
+            total += fc(3, W_mid) + ln(W_mid) + fc(W_mid, W) + ln(W);
+            total += nab * (fc(W, W) + ln(W) + fc(W, W));
+            // Pump-Stokes interaction core (assume mixed Abs + EE when T >= 2)
+            total += fc(3 * W + D, W) + ln(W) + nb * (fc(W, W) + ln(W) + fc(W, W));
+            var ovW = Math.max(32, Math.round(heads[0] / 2));
+            // Estimate 1 single-wl + (T-1) two-freq heads when T >= 2
+            var nSingle = (T >= 2) ? 1 : 0;
+            var nTwo = T - nSingle;
+            total += nSingle * (headParams(W, 1) + fc(W + D, D) + ln(D) + fc(D, 1));
+            total += nTwo * (headParams(W, 1) + fc(W, ovW) + ln(ovW) + fc(ovW, 1));
         } else {
             var W = num("modelWidth") || 256;
             var nb = parseInt(val("numBlocks"), 10); if (isNaN(nb)) nb = 2;
@@ -1175,6 +1221,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 <label for="featureSchema">Input Feature Schema</label>
                 <select id="featureSchema" onchange="toggleFeatureSchema()">
                     <option value="v3_physics" selected>v3 Physics-Informed Invariants (8D, log lateral gap, no redundant h/λ) — v6.3 default</option>
+                    <option value="v4_ray">v4 Co-Moving Ray Invariants (9D, shared Pump/Stokes frames + zero-origin shift) — for ray_tensor</option>
                     <option value="v2_physics">v2 Physics-Informed Invariants (linear g_norm, optional h/λ)</option>
                     <option value="v1_legacy">v1 Legacy (Dimensionless ratios: p/λ, r/λ, p/r)</option>
                 </select>
@@ -1297,15 +1344,16 @@ document.addEventListener("DOMContentLoaded", function() {
                 <label>Backbone Architecture</label>
                 <select id="architecture" onchange="toggleArchitectureMode()">
                     <option value="gs_tensor" selected>Geometry–Spectrum Factorized Tensor Network (gs_tensor, v6.3 default)</option>
+                    <option value="ray_tensor">Co-Moving Dual-Frame Ray Tensor Network (ray_tensor, v7.1 — linear λ-ray projection)</option>
                     <option value="lean_resnet">Lean Residual MLP (lean_resnet, gs_tensor ablation without geometry gates)</option>
                     <option value="tensor_resnet">Legacy: Low-Rank Tensor-Product ResNet (tensor_resnet, ≤ v6.2)</option>
                     <option value="resnet">Legacy: Standard Residual Network (resnet)</option>
                 </select>
             </div>
 
-            <!-- gs_tensor / lean_resnet sizes -->
+            <!-- ray_tensor / gs_tensor / lean_resnet sizes -->
             <div id="gsArchContainer" style="display:block; background:rgba(72, 178, 172, 0.08); border:1px solid var(--border); border-radius:4px; padding:8px; margin-bottom:8px;">
-                <div style="font-size:10px; color:var(--text-secondary); margin-bottom:6px; line-height:1.35;">
+                <div id="archSummaryBanner" style="font-size:10px; color:var(--text-secondary); margin-bottom:6px; line-height:1.35;">
                     A &lambda;-blind geometry encoder G(P, r) (<code>sliceLayer</code> of ln P, ln r, ln g<sub>norm</sub>) multiplicatively gates a
                     spectral-geometric residual stream: h<sub>k</sub> = h<sub>k&minus;1</sub> + W<sub>o</sub>[a<sub>k</sub> &odot; s<sub>k</sub>(G)].
                     Identity skips only; heads are physically bounded (sigmoid for Abs, softplus for log-EE).
@@ -1330,8 +1378,24 @@ document.addEventListener("DOMContentLoaded", function() {
                         <input type="number" id="geoDepth" value="2" step="1" min="0" max="6" oninput="updateParamEstimate()">
                     </div>
                 </div>
-                <div class="field-row">
+                <div class="field-row" id="rayArchRow" style="display:none;">
                     <div class="field">
+                        <label>Dispersion Stream Width</label>
+                        <input type="number" id="dispWidth" value="32" step="8" min="8" oninput="updateParamEstimate()">
+                    </div>
+                    <div class="field">
+                        <label>Atlas Residual Blocks</label>
+                        <input type="number" id="numAtlasBlocks" value="1" step="1" min="0" max="6" oninput="updateParamEstimate()">
+                    </div>
+                    <div class="field" style="justify-content:flex-end;">
+                        <div class="toggle-row">
+                            <input type="checkbox" id="rayWarp" checked onchange="updateParamEstimate()">
+                            <label for="rayWarp">SPP / Gap Ray Warp</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field" id="specFeaturesRow">
                         <label>Spectral Branch Features</label>
                         <select id="specFeatures" onchange="updateParamEstimate()">
                             <option value="all" selected>All Features (8D, default)</option>
@@ -1441,6 +1505,13 @@ document.addEventListener("DOMContentLoaded", function() {
                         <option value="peak_mse">Peak-Weighted MSE (Resonance-Focused)</option>
                         <option value="mae">MAE</option>
                         <option value="huber">Huber</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Spatial Sample Weighting</label>
+                    <select id="sampleWeighting">
+                        <option value="none" selected>Uniform (All Geometries Equal)</option>
+                        <option value="idw">Inverse-Density Weighted (2D P-r Valley Boost)</option>
                     </select>
                 </div>
             </div>

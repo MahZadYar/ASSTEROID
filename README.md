@@ -3,7 +3,7 @@
 **Adaptive Sampling, Surrogate Training, Exploration and Refinement for Optimal Inverse Design**
 
 [![MATLAB](https://img.shields.io/badge/MATLAB-R2026a%20%7C%20R2026b-blue.svg)](https://www.mathworks.com/products/matlab.html)
-[![Version](https://img.shields.io/badge/Version-7.1.3-7f00e0.svg)](https://github.com/MahZadYar/ASSTEROID/releases)
+[![Version](https://img.shields.io/badge/Version-7.3.0-7f00e0.svg)](https://github.com/MahZadYar/ASSTEROID/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DOI](https://img.shields.io/badge/DOI-10.1021%2Facsnano.XXXXXXX-orange.svg)](#citation)
 [![Zenodo](https://img.shields.io/badge/Data-10.5281%2Fzenodo.XXXXXXX-blue.svg)](#dataset--trained-models)
@@ -320,6 +320,15 @@ Comprehensive architectural specifications, mathematical formalisms, and user ma
 * [Surrogate Checkpoint Guide](docs/checkpoint_guide.md): Checkpointing, training interruption handling, and fine-tuning procedures.
 
 ---
+
+## What's New in Version 7.3.0
+
+* 📐 **Co-Moving Dual-Frame Ray Tensor Network (`"ray_tensor"`) & `v4_ray` Physics Schema**: Added [`ray_tensor`](src/modeling/buildSurrogateNetwork.m) (`822,666` default 4-head learnables) paired with the 9-input [`v4_ray`](src/modeling/buildPhysicsFeatures.m) schema (`log_p_L`, `log_r_L`, `log_g_norm`, `log_p_R`, `log_r_R`, `s_shift`, `eps1`, `eps2`, `log_h_over_r`) using a weight-shared `"CBT"` atlas encoder (`rayPackFrames`, `rayUnpackPump`, `rayUnpackStokes`, `rayAverageFrames`), zero-at-$\lambda_L$ `shift_gate`, optional linear ray warping (`rayWarp`), and decoupled single-wavelength (`Abs`, `EF_max`) vs. two-frequency (`EE_V`, `EE_S`) readout heads. Preserves `"gs_tensor"` and `"v3_physics"` as programmatic defaults while automatically upgrading Stage 3 UI selections (`TrainingController`, `assteroid_app.m`, `training_tab.html`) to `"v4_ray"` when `"ray_tensor"` is chosen.
+* ⚖️ **Optional Inverse-Density Sample Weighting (`SampleWeighting="idw"`)**: Added geometry-space IDW sample weights (`sampleWeightsTrain` in [`prepare_training_dataset`](src/modeling/prepare_training_dataset.m), bounded to `[0.25, 4.0]` with mean `1`) with custom weighted training/evaluation loss routing in [`train_surrogate_dnn`](src/modeling/train_surrogate_dnn.m), [`trainingConfig`](src/orchestration/trainingConfig.m), [`runTrainingWorkflow`](src/orchestration/runTrainingWorkflow.m), and Stage 3 UI controls.
+
+## What's New in Version 7.2.0
+
+* 🎯 **In-Place `db.Optima` Overwrite on Save**: Added default-checked *Overwrite matching* persistence (`chkOverwriteMatchingOptima`) in [`optimization_tab.html`](scripts/apps/optimization_tab.html) and [`OptimizeController.m`](src/app/controllers/OptimizeController.m) to update matching `(optimizedMetric, basinTag)` optima rows in-place rather than appending duplicates.
 
 ## What's New in Version 7.1.3
 
