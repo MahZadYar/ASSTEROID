@@ -1541,11 +1541,15 @@ function saveOptimaToDb() {
         appendLog("No current optima to save.");
         return;
     }
-    var cfg = collectConfig();
-    cfg.seeds = seeds;
     var chkOverwrite = document.getElementById("chkOverwriteMatchingOptima");
-    cfg.overwriteMatching = chkOverwrite ? chkOverwrite.checked : true;
-    window.htmlComponent.sendEventToMATLAB("SaveOptimaToDb", cfg);
+    var payload = {
+        seeds: seeds,
+        metric: val("metric"),
+        metricVariant: val("metricVariant"),
+        overwriteMatching: chkOverwrite ? chkOverwrite.checked : true
+    };
+    appendLog("Saving " + seeds.length + " optima to DB" + (payload.overwriteMatching ? " (overwrite matching)" : "") + "...");
+    window.htmlComponent.sendEventToMATLAB("SaveOptimaToDb", payload);
 }
 
 function refreshDbOptima() {

@@ -643,7 +643,14 @@ classdef OptimizeController < handle
                 obj.sendError("No optima to save.");
                 return;
             end
-            if iscell(seeds), seeds = [seeds{:}]; end
+            if isstruct(seeds)
+                seedCells = num2cell(seeds(:));
+            elseif iscell(seeds)
+                seedCells = seeds(:);
+            else
+                obj.sendError("Invalid optima format.");
+                return;
+            end
 
             overwriteMatching = obj.safeBool(d, "overwriteMatching", true);
 
@@ -675,30 +682,34 @@ classdef OptimizeController < handle
             nOverwritten = 0;
             nAppended = 0;
 
-            for i = 1:numel(seeds)
-                s = seeds(i);
+            for i = 1:numel(seedCells)
+                s = seedCells{i};
+                if ~isstruct(s) || isempty(s), continue; end
+                s = s(1);
                 p = NaN; r = NaN; tag = ""; val = NaN;
-                if isfield(s, "period"), p = double(s.period);
-                elseif isfield(s, "P"), p = double(s.P);
-                elseif isfield(s, "p"), p = double(s.p); end
+                if isfield(s, "period") && ~isempty(s.period), p = double(s.period(1));
+                elseif isfield(s, "P") && ~isempty(s.P), p = double(s.P(1));
+                elseif isfield(s, "p") && ~isempty(s.p), p = double(s.p(1)); end
 
-                if isfield(s, "radius"), r = double(s.radius);
-                elseif isfield(s, "R"), r = double(s.R);
-                elseif isfield(s, "r"), r = double(s.r); end
+                if isfield(s, "radius") && ~isempty(s.radius), r = double(s.radius(1));
+                elseif isfield(s, "R") && ~isempty(s.R), r = double(s.R(1));
+                elseif isfield(s, "r") && ~isempty(s.r), r = double(s.r(1)); end
 
-                if isfield(s, "tag"), tag = string(s.tag);
-                elseif isfield(s, "Tag"), tag = string(s.Tag);
-                elseif isfield(s, "basinTag"), tag = string(s.basinTag); end
+                if isfield(s, "tag") && ~isempty(s.tag), tag = string(s.tag);
+                elseif isfield(s, "Tag") && ~isempty(s.Tag), tag = string(s.Tag);
+                elseif isfield(s, "basinTag") && ~isempty(s.basinTag), tag = string(s.basinTag); end
 
-                if isfield(s, "Value"), val = double(s.Value);
-                elseif isfield(s, "metricValue"), val = double(s.metricValue);
-                elseif isfield(s, "value"), val = double(s.value); end
+                if isfield(s, "Value") && ~isempty(s.Value), val = double(s.Value(1));
+                elseif isfield(s, "metricValue") && ~isempty(s.metricValue), val = double(s.metricValue(1));
+                elseif isfield(s, "value") && ~isempty(s.value), val = double(s.value(1)); end
 
                 if ~isfinite(p) || ~isfinite(r), continue; end
 
                 nPrev = numel(db_.Optima.period);
                 matchIdx = [];
-                if overwriteMatching && nPrev > 0
+                if overwriteMatching && nPrev > 0 ...
+                        && isfield(db_.Optima, "optimizedMetric") && numel(db_.Optima.optimizedMetric) == nPrev ...
+                        && isfield(db_.Optima, "basinTag") && numel(db_.Optima.basinTag) == nPrev
                     matchMask = (string(db_.Optima.optimizedMetric(:)) == string(canonicalMetric)) ...
                               & (string(db_.Optima.basinTag(:)) == string(tag));
                     matchIdx = find(matchMask);
@@ -724,8 +735,9 @@ classdef OptimizeController < handle
                         keep(matchIdx(2:end)) = false;
                         fns = fieldnames(db_.Optima);
                         for f = 1:numel(fns)
-                            if numel(db_.Optima.(fns{f})) == nPrev
-                                db_.Optima.(fns{f}) = db_.Optima.(fns{f})(keep);
+                            fv = db_.Optima.(fns{f});
+                            if ~isstruct(fv) && numel(fv) == nPrev
+                                db_.Optima.(fns{f}) = fv(keep);
                             end
                         end
                     end
@@ -1980,15 +1992,14 @@ classdef OptimizeController < handle
 
 
         function sendToHTML(obj, eventName, payload)
-            if ~isempty(obj.htmlComponent) && isvalid(obj.htmlComponent)
-                try
-                    sendEventToHTMLSource(obj.htmlComponent, eventName, payload);
-                catch
-                end
-            end
             if ~isempty(obj.fig) && isvalid(obj.fig)
                 try
                     sendOptimizeEvent(obj.fig, eventName, payload, obj.htmlComponent);
+                catch
+                end
+            elseif ~isempty(obj.htmlComponent) && isvalid(obj.htmlComponent)
+                try
+                    sendEventToHTMLSource(obj.htmlComponent, eventName, payload);
                 catch
                 end
             end
