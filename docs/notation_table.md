@@ -14,7 +14,7 @@ This table maps the canonical mathematical notation used in the manuscript (`Del
 ### COMSOL & ASSTEROID Variable Naming Architecture
 - **COMSOL Per-Wavelength Spectral Metrics (`[N × L]` matrices imported into ASSTEROID)**:
   - `Abs` — Far-field optical absorptance $\mathrm{Abs}(\omega) = 1 - R(\omega)$
-  - `EF_max` — Single-point hotspot maximum $\mathrm{EF}_{\max}(\omega) = \max_{\mathbf{r} \in \Omega_{\text{acc}}} \|\widetilde{\mathbf{E}}(\mathbf{r},\omega)\|^4 / |E_0|^4$
+  - `EF_max` — Per-wavelength single-point hotspot fourth-power field enhancement $E^4_{\max}(\omega) = \max_{\mathbf{r} \in \Omega_{\text{acc}}} \|\widetilde{\mathbf{E}}(\mathbf{r},\omega)\|^4 / |E_0|^4$ (at the laser line $\omega_L$, denoted $\mathrm{EF}_{\max}^L \equiv E^4_{\max}(\omega_L)$)
   - `EE_S` — Unit-cell-normalized surface Enhancement Efficacy $\mathrm{EE}_S(\Delta\widetilde{\nu}) = \kappa_S \langle \mathrm{EF}(\mathbf{r}; \omega_L, \omega_R) \rangle_S$
   - `EE_V` — Unit-cell-normalized volumetric Enhancement Efficacy $\mathrm{EE}_V(\Delta\widetilde{\nu}) = \kappa_V \langle \mathrm{EF}(\mathbf{r}; \omega_L, \omega_R) \rangle_V$
   - `ECC` — Energy conservation check $\mathrm{Abs}(\omega) + R(\omega) - 1$
@@ -43,8 +43,8 @@ This table maps the canonical mathematical notation used in the manuscript (`Del
 | $\mathrm{ECC}(\omega)$ | `ECC` | `ECCheck` | Energy conservation check $\mathrm{Abs}(\omega) + R(\omega) - 1$ | COMSOL export / `defaultComsolVarNames.m` |
 | $M(\mathbf{r}, \omega) = \|\widetilde{\mathbf{E}}\|^2 / |E_0|^2$ | `M` (`M_vol`, `M_surf`) | --- | Local electric field intensity enhancement factor | COMSOL export / `src/physics/compute_raman_ef.m` |
 | $\mathrm{EF}^L(\mathbf{r}) \approx M(\mathbf{r}, \omega_L)^2$ | `M2_vol` / `M2_surf` | --- | Pointwise zero-Stokes-shift $\|\widetilde{\mathbf{E}}(\mathbf{r}, \omega_L)\|^4 / |E_{0,L}|^4$ approximation | COMSOL export / `src/physics/compute_raman_ef.m` |
-| $\mathrm{EF}_{\max}(\omega)$ | `EF_max` | `M2_max` | Per-wavelength single-point hotspot maximum $\max_{\mathbf{r} \in \Omega_{\text{acc}}} \|\widetilde{\mathbf{E}}(\mathbf{r},\omega)\|^4 / |E_0|^4$ | COMSOL probe / `defaultComsolVarNames.m` |
-| $\mathrm{EF}_{\max}^L$ | `EF_max_laser` | `EF_laser_max`, `M2_max_laser` | Single-point hotspot maximum benchmark $\max_{\mathbf{r} \in \Omega_{\text{acc}}} \mathrm{EF}^L(\mathbf{r})$ at $\lambda_L$ | `src/orchestration/runImportSweepWorkflow.m` |
+| $E^4_{\max}(\omega)$ | `EF_max` | `M2_max` | Per-wavelength single-point hotspot fourth-power field enhancement $\max_{\mathbf{r} \in \Omega_{\text{acc}}} \|\widetilde{\mathbf{E}}(\mathbf{r},\omega)\|^4 / |E_0|^4$ | COMSOL probe / `defaultComsolVarNames.m` |
+| $\mathrm{EF}_{\max}^L$ | `EF_max_laser` | `EF_laser_max`, `M2_max_laser` | Single-point hotspot maximum benchmark $\mathrm{EF}_{\max}^L \equiv E^4_{\max}(\omega_L) = \max_{\mathbf{r} \in \Omega_{\text{acc}}} \mathrm{EF}^L(\mathbf{r})$ at $\lambda_L$ | `src/orchestration/runImportSweepWorkflow.m` |
 | $\langle \mathrm{EF}(\mathbf{r}; \omega_L, \omega_R) \rangle_{\Omega}$ | --- | --- | General 3-invariant orientation-averaged anisotropic Raman EF (eq.~3) | Analytical formulation (`sections/02_theory.tex`) |
 | $\mathrm{EF}(\mathbf{r}; \omega_L, \omega_R)$ | `EF` (4D array) | --- | Local two-frequency isotropic Enhancement Factor $\left|\widetilde{\mathbf{E}}_L(\mathbf{r}) \cdot \widetilde{\mathbf{E}}_R^{\text{rec}}(\mathbf{r})\right|^2 / (|E_{0,L}|^2 |E_{0,R}|^2)$ | COMSOL `withsol` / `src/physics/compute_raman_ef.m` |
 | $A_{\text{cell}}$ | $\frac{\sqrt{3}}{2} P^2$ | --- | Hexagonal unit-cell footprint area | `src/orchestration/runImportSweepWorkflow.m` |
