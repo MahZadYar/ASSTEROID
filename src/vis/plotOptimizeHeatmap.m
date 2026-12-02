@@ -203,8 +203,11 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
             end
         end
 
-        % Text annotations with detail overlay
-        for i = 1:numel(refinedOptima)
+        % Text annotations with detail overlay (two-pass batch avoids per-label
+        % drawnow callbacks that stress textextentservice or allow re-entrant clearing)
+        nOpt = numel(refinedOptima);
+        textHandles = gobjects(nOpt, 1);
+        for i = 1:nOpt
             s = refinedOptima(i);
             if isstruct(s) && isfield(s, "P") && isfield(s, "R")
                 if isfield(s, "Tag") && strlength(s.Tag) > 0
@@ -216,32 +219,45 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
                 txtLines = ['\bf' char(tagStr) '\rm'];
 
                 try
-                    t = text(ax, s.P, s.R, txtLines, ...
+                    textHandles(i) = text(ax, s.P, s.R, txtLines, ...
                         Interpreter="tex", ...
                         Color="white", FontName="Fira Sans", FontSize=9, ...
                         BackgroundColor="none", EdgeColor="none", ...
                         HorizontalAlignment="center", VerticalAlignment="bottom", ...
                         Margin=3);
-                    drawnow;
-
-                    ext = get(t, "Extent");
-                    xRange = diff(ax.XLim);
-                    yRange = diff(ax.YLim);
-                    padX = max(0.002 * xRange, 0.5);
-                    padY = max(0.008 * yRange, 0.5);
-                    rectPos = [ext(1) - padX, ext(2) - padY, ext(3) + 2 * padX, ext(4) + 2 * padY];
-
-                    hRect = rectangle(ax, Position=rectPos, FaceColor=[0 0 0], EdgeColor="none");
-                    hRect.FaceAlpha = 0.25;
-
-                    try
-                        uistack(hRect, "bottom");
-                        uistack(t, "top");
-                    catch
-                    end
                 catch textErr
                     fprintf("[plotOptimizeHeatmap] Annotation warning: %s\n", textErr.message);
                 end
+            end
+        end
+
+        validMaskT = arrayfun(@(h) ~isempty(h) && isvalid(h), textHandles);
+        if any(validMaskT) && isvalid(ax)
+            try
+                drawnow nocallbacks;
+                xRange = diff(ax.XLim);
+                yRange = diff(ax.YLim);
+                padX = max(0.002 * xRange, 0.5);
+                padY = max(0.008 * yRange, 0.5);
+                for i = find(validMaskT)'
+                    t = textHandles(i);
+                    if ~isvalid(t) || ~isvalid(ax)
+                        continue;
+                    end
+                    ext = get(t, "Extent");
+                    if numel(ext) == 4 && all(isfinite(ext)) && ext(3) > 0 && ext(4) > 0
+                        rectPos = [ext(1) - padX, ext(2) - padY, ext(3) + 2 * padX, ext(4) + 2 * padY];
+                        hRect = rectangle(ax, Position=rectPos, FaceColor=[0 0 0], EdgeColor="none");
+                        hRect.FaceAlpha = 0.25;
+                        try
+                            uistack(hRect, "bottom");
+                            uistack(t, "top");
+                        catch
+                        end
+                    end
+                end
+            catch textErr
+                fprintf("[plotOptimizeHeatmap] Annotation warning: %s\n", textErr.message);
             end
         end
     end

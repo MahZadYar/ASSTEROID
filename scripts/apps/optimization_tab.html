@@ -376,6 +376,7 @@ function setup(htmlComponent) {
         }
         appendLog(msg + ".");
         setStatus("done", "Saved to DB");
+        enableButtons(true);
     });
     htmlComponent.addEventListener("DbOptimaData", function(event) {
         var d = event.Data;

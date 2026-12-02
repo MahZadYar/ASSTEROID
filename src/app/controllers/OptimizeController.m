@@ -14,6 +14,7 @@ classdef OptimizeController < handle
         htmlComponent = []
         axesHandle    = []
         localOptimizeState = struct()
+        isUpdatingSeeds (1,1) logical = false
     end
 
     methods
@@ -77,6 +78,8 @@ classdef OptimizeController < handle
                         obj.sendPredictionBounds();
                     case {"StopProcess", "StopOptimize"}
                         obj.stopOptimization();
+                    case {"LogMessage", "ProgressUpdate"}
+                        % Handled by interceptCommonEvents in assteroid_app; ignore cleanly in standalone mode.
                     otherwise
                         fprintf("[OptimizeController] Unknown event: %s\n", eventName);
                 end
@@ -425,6 +428,9 @@ classdef OptimizeController < handle
 
             refinedSeeds = extractRefinedSeeds(results, baseMetric, originalSeeds);
             attemptTrajectories = extractAttemptTrajectories(results, baseMetric);
+            if ~isempty(refinedSeeds)
+                obj.updateOptimizeState("currentSeeds", refinedSeeds);
+            end
 
             if ~isempty(ax) && isvalid(ax)
                 try
@@ -454,9 +460,18 @@ classdef OptimizeController < handle
 
         function updateSeeds(obj, d)
             % UPDATESEEDS Re-plot heatmap with updated seed coordinates and annotations.
+            if obj.isUpdatingSeeds
+                return;
+            end
+            obj.isUpdatingSeeds = true;
+            cUpd = onCleanup(@() obj.clearUpdatingSeeds());
+
             seeds = [];
             if isfield(d, "seeds"), seeds = d.seeds; end
-            if isempty(seeds), return; end
+            if isempty(seeds)
+                obj.sendToHTML("SeedsUpdated", struct("seeds", []));
+                return;
+            end
 
             seedsNorm = normalizeSeedInput(seeds);
 
@@ -2114,6 +2129,10 @@ classdef OptimizeController < handle
             if isfield(s, f) && ~isempty(s.(f))
                 v = logical(s.(f));
             end
+        end
+
+        function clearUpdatingSeeds(obj)
+            obj.isUpdatingSeeds = false;
         end
     end
 end

@@ -365,6 +365,62 @@ assert(any(sessionOv.db.Optima.period == 907) && any(sessionOv.db.Optima.period 
     "Heterogeneous cell-array seeds must overwrite matching rows cleanly.");
 fprintf("  ✓ SaveOptimaToDb overwriteMatching (default=true vs false, heterogeneous cell seeds) verified.\n");
 
+%% 9g. Test batched evaluateMetricAtPoints (predictPointsBatch), vectorized reshapeSoAToVolume, and UpdateSeeds -> SaveOptimaToDb
+localMockCounter("reset");
+mockLamUm = linspace(0.785, 0.950, 25);
+mockTarget = "EE_V";
+
+mockPred = struct( ...
+    "targetNames", {{char(mockTarget)}}, ...
+    "predictPointsBatch", @localMockPredictBatch, ...
+    "predictGrid", @localMockPredictGrid);
+
+predBranchUpd = predBranch;
+predBranchUpd.EE_V_broad = F2d(:);
+
+mockRes = struct( ...
+    "allData", predBranchUpd, ...
+    "predictor", mockPred, ...
+    "cfg", struct("metricVariant", "broad", "stokesShiftLimits", [100, 4200], "lambdaLaser", 785), ...
+    "metrics", {{struct("metricName", "EF_vol", "lambdaSamples", mockLamUm, "basinMap", [])}});
+
+batchSeeds = [ ...
+    struct("Tag", "B1", "P", 700, "R", 150, "Value", NaN), ...
+    struct("Tag", "B2", "P", 800, "R", 180, "Value", NaN), ...
+    struct("Tag", "B3", "P", 650, "R", 120, "Value", NaN)];
+
+batchVals = evaluateMetricAtPoints(mockRes, "EF_vol", batchSeeds);
+counts = localMockCounter("get");
+assert(counts.batch == 1 && counts.grid == 0, ...
+    "evaluateMetricAtPoints must use single predictPointsBatch call across all seeds.");
+assert(all(isfinite(batchVals)) && batchVals(2) > batchVals(1) && batchVals(1) > batchVals(3), ...
+    "Batched seed values must match monotonic ordering of mock model.");
+
+% Verify vectorized reshapeSoAToVolume for both 2D and 3D regular grids
+[vol2D, p2D, r2D] = reshapeSoAToVolume(predBranch, "EE_V_laser");
+assert(isequal(size(vol2D), [numel(r2D), numel(p2D)]), "2D reshapeSoAToVolume dimensions mismatch.");
+[vol3D, ~, ~] = reshapeSoAToVolume(predBranch, "EE_V");
+assert(isequal(size(vol3D), [numel(r2D), numel(p2D), numel(lamVec)]), "3D reshapeSoAToVolume dimensions mismatch.");
+assert(max(abs(vol3D(:, :, 1) - vol2D), [], "all", "omitnan") < 1e-12, "3D slice 1 must match 2D slice.");
+
+% Verify UpdateSeeds (two-pass plotOptimizeHeatmap) followed by SaveOptimaToDb on uiaxes
+figUpd = uifigure("Visible", "off");
+cUpdFig = onCleanup(@() delete(figUpd));
+axUpd = uiaxes(figUpd);
+sessionUpd = AssteroidSession(testDir);
+sessionUpd.db = createDatabaseStruct();
+ctlUpd = OptimizeController(sessionUpd, figUpd, [], axUpd);
+ctlUpd.updateOptimizeState("lastResults", mockRes);
+ctlUpd.handleEvent("MetricChanged", struct("metric", "EF_vol", "metricVariant", "broad"));
+ctlUpd.handleEvent("UpdateSeeds", struct("seeds", batchSeeds));
+rects = findall(axUpd, "Type", "rectangle");
+assert(numel(rects) == numel(batchSeeds), "Expected one backing rectangle per annotated seed.");
+curUpd = ctlUpd.getOptimizeState("currentSeeds");
+ctlUpd.handleEvent("SaveOptimaToDb", struct("seeds", curUpd, "metric", "EF_vol", "metricVariant", "broad"));
+assert(numel(sessionUpd.db.Optima.period) == numel(batchSeeds), ...
+    "SaveOptimaToDb immediately after UpdateSeeds must persist all updated optima.");
+fprintf("  ✓ Batched evaluateMetricAtPoints, vectorized reshapeSoAToVolume, and UpdateSeeds->SaveOptimaToDb verified.\n");
+
 %% 10. Clean up
 try
     rmdir(testDir, "s");
@@ -372,3 +428,30 @@ catch
 end
 
 fprintf("=== ALL OPTIMIZE CONTROLLER TESTS PASSED! ===\n");
+
+function out = localMockCounter(op)
+    persistent bCnt gCnt
+    if isempty(bCnt) || op == "reset"
+        bCnt = 0; gCnt = 0;
+    elseif op == "batch"
+        bCnt = bCnt + 1;
+    elseif op == "grid"
+        gCnt = gCnt + 1;
+    end
+    out = struct("batch", bCnt, "grid", gCnt);
+end
+
+function Yb = localMockPredictBatch(pUm, rUm, lamVec)
+    localMockCounter("batch");
+    nG = numel(pUm);
+    nL = numel(lamVec);
+    Yb = zeros(nG, nL, 1);
+    for ii = 1:nG
+        Yb(ii, :, 1) = 100 * pUm(ii) + 10 * rUm(ii) + (lamVec(:)' - 0.785) * 100;
+    end
+end
+
+function soaG = localMockPredictGrid(varargin)
+    localMockCounter("grid");
+    soaG = struct();
+end

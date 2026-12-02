@@ -79,22 +79,20 @@ function values = evaluateMetricAtPoints(results, baseMetric, seeds)
                 P = double(allData.period(:));
                 R = double(allData.radius(:));
                 V = double(allData.(avgFieldName)(:));
-                pUniq = unique(P);
-                rUniq = unique(R);
-                if numel(pUniq) >= 2 && numel(rUniq) >= 2
-                    [pGrid, rGrid] = meshgrid(pUniq, rUniq);
-                    zGrid = NaN(size(pGrid));
-                    for k = 1:numel(P)
-                        pi = find(abs(pUniq - P(k)) < 1e-6, 1);
-                        ri = find(abs(rUniq - R(k)) < 1e-6, 1);
-                        if ~isempty(pi) && ~isempty(ri)
-                            zGrid(ri, pi) = V(k);
-                        end
+                validIdx = find(isfinite(P) & isfinite(R));
+                validIdx = validIdx(validIdx <= numel(V));
+                if ~isempty(validIdx)
+                    [pUniq, ~, pIdx] = uniquetol(P(validIdx), 1e-6, DataScale=1);
+                    [rUniq, ~, rIdx] = uniquetol(R(validIdx), 1e-6, DataScale=1);
+                    if numel(pUniq) >= 2 && numel(rUniq) >= 2
+                        [pGrid, rGrid] = meshgrid(pUniq, rUniq);
+                        zGrid = NaN(size(pGrid));
+                        zGrid(sub2ind(size(zGrid), rIdx, pIdx)) = V(validIdx);
+                        pVals = arrayfun(@(s) double(s.P), seeds(:));
+                        rVals = arrayfun(@(s) double(s.R), seeds(:));
+                        values = interp2(pGrid, rGrid, zGrid, pVals, rVals, "linear", NaN);
+                        return;
                     end
-                    pVals = arrayfun(@(s) double(s.P), seeds(:));
-                    rVals = arrayfun(@(s) double(s.R), seeds(:));
-                    values = interp2(pGrid, rGrid, zGrid, pVals, rVals, "linear", NaN);
-                    return;
                 end
             end
         end
@@ -151,6 +149,68 @@ function values = evaluateFromModel(predictor, baseMetric, seeds, lambdaSamples,
         end
     end
 
+    pAll = arrayfun(@(s) double(s.P), seeds(:));
+    rAll = arrayfun(@(s) double(s.R), seeds(:));
+    validPR = isfinite(pAll) & isfinite(rAll);
+    if ~any(validPR)
+        return;
+    end
+
+    % Fast single-batch path via predictPointsBatch (avoids N sequential predict_dense_spectrum calls)
+    if isfield(predictor, "predictPointsBatch") && isfield(predictor, "targetNames") && ~isempty(predictor.targetNames)
+        tNames = string(predictor.targetNames);
+        tIdx = localFindTargetIndex(baseMetric, tNames);
+        if ~isempty(tIdx)
+            try
+                lamUm = double(lambdaSamples(:)');
+                Y = predictor.predictPointsBatch(pAll(validPR) * 1e-3, rAll(validPR) * 1e-3, lamUm);
+                if ndims(Y) >= 2 && size(Y, 1) == nnz(validPR) && size(Y, 2) == numel(lamUm)
+                    if ndims(Y) == 2 && tIdx == 1
+                        specMat = double(Y);
+                    else
+                        specMat = double(Y(:, :, tIdx));
+                    end
+                    laserWlUm = double(lambdaLaser) * 1e-3;
+                    ramanShiftRow = (1 / laserWlUm - 1 ./ lamUm) * 1e4;
+                    [~, laserIdx] = min(abs(ramanShiftRow));
+                    if parsedVar.variantKind == "laser"
+                        values(validPR) = specMat(:, laserIdx);
+                        return;
+                    end
+                    metricsWindow = stokesLimits;
+                    if isfield(cfg, "metricsShiftLimits") && ~isempty(cfg.metricsShiftLimits)
+                        metricsWindow = cfg.metricsShiftLimits;
+                    end
+                    if numel(metricsWindow) >= 2
+                        stokesMask = (ramanShiftRow > 0) & (ramanShiftRow >= metricsWindow(1)) & (ramanShiftRow <= metricsWindow(2));
+                    else
+                        stokesMask = ramanShiftRow > 0;
+                    end
+                    shiftVec = ramanShiftRow(stokesMask);
+                    if numel(shiftVec) >= 2 && (shiftVec(end) - shiftVec(1)) > 0
+                        stokesMat = specMat(:, stokesMask);
+                        if parsedVar.variantKind == "analyte" && isstruct(analyteSpecEval) && ...
+                                isfield(analyteSpecEval, "shift_cm") && ~isempty(analyteSpecEval.shift_cm)
+                            w = computeAnalyteGridWeights(shiftVec, analyteSpecEval, "makima");
+                            if any(w > 0)
+                                values(validPR) = stokesMat * w(:);
+                            else
+                                values(validPR) = trapz(shiftVec, stokesMat, 2) ./ (shiftVec(end) - shiftVec(1));
+                            end
+                        else
+                            values(validPR) = trapz(shiftVec, stokesMat, 2) ./ (shiftVec(end) - shiftVec(1));
+                        end
+                    else
+                        values(validPR) = specMat(:, laserIdx);
+                    end
+                    return;
+                end
+            catch
+                % Fall through to per-point predictGrid if batched path fails
+            end
+        end
+    end
+
     for i = 1:numel(seeds)
         pNm = double(seeds(i).P);
         rNm = double(seeds(i).R);
@@ -161,10 +221,10 @@ function values = evaluateFromModel(predictor, baseMetric, seeds, lambdaSamples,
             if parsedVar.variantKind == "analyte"
                 soa = predictor.predictGrid(pNm * 1e-3, rNm * 1e-3, lambdaSamples, ...
                     "LaserWavelength", lambdaLaser, "RamanWindow", stokesLimits, ...
-                    "AnalyteSpectrum", analyteSpecEval);
+                    "AnalyteSpectrum", analyteSpecEval, "Verbose", false);
             else
                 soa = predictor.predictGrid(pNm * 1e-3, rNm * 1e-3, lambdaSamples, ...
-                    "LaserWavelength", lambdaLaser, "RamanWindow", stokesLimits);
+                    "LaserWavelength", lambdaLaser, "RamanWindow", stokesLimits, "Verbose", false);
             end
             avgFieldName = char(resolveDerivedMetricField(baseMetric, variantForField, soa));
             if isfield(soa, avgFieldName) && ~isempty(soa.(avgFieldName))
@@ -177,6 +237,25 @@ function values = evaluateFromModel(predictor, baseMetric, seeds, lambdaSamples,
                 end
             end
         catch
+        end
+    end
+end
+
+function idx = localFindTargetIndex(baseMetric, targetNames)
+    idx = [];
+    cand = [string(baseMetric)];
+    aliasMap = struct("EE_V","EF_vol", "EF_vol","EE_V", ...
+        "EE_S","EF_surf", "EF_surf","EE_S", ...
+        "Abs","Absorptance", "Absorptance","Abs", ...
+        "ECC","ECCheck", "ECCheck","ECC");
+    if isfield(aliasMap, char(baseMetric))
+        cand(end+1) = string(aliasMap.(char(baseMetric)));
+    end
+    for c = 1:numel(cand)
+        hit = find(strcmp(targetNames, cand(c)), 1);
+        if ~isempty(hit)
+            idx = hit;
+            return;
         end
     end
 end

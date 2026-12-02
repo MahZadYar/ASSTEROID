@@ -128,9 +128,9 @@ function [volume, pGrid, rGrid, lambdaGrid] = reshapeSoAToVolume(allData, metric
             % Keep as-is
     end
 
-    % Get unique grid values
-    pUnique = unique(period);
-    rUnique = unique(radius);
+    % Get unique grid values and exact mapping indices
+    [pUnique, ~, pIdxVec] = unique(period);
+    [rUnique, ~, rIdxVec] = unique(radius);
     Np = numel(pUnique);
     Nr = numel(rUnique);
 
@@ -150,14 +150,10 @@ function [volume, pGrid, rGrid, lambdaGrid] = reshapeSoAToVolume(allData, metric
         volume = opts.FillValue * ones(Nr, Np, Nlambda);
 
         if isRegular && ~opts.Interpolate
-            % Direct mapping for regular grids
-            for i = 1:N
-                pIdx = find(abs(pUnique - period(i)) < 1e-12 * max(1, abs(period(i))), 1);
-                rIdx = find(abs(rUnique - radius(i)) < 1e-12 * max(1, abs(radius(i))), 1);
-                if ~isempty(pIdx) && ~isempty(rIdx)
-                    volume(rIdx, pIdx, :) = metricData(i, :);
-                end
-            end
+            % Vectorized mapping for regular grids
+            lin2 = sub2ind([Nr, Np], rIdxVec, pIdxVec);
+            lin3 = lin2(:) + (0:(Nlambda - 1)) * (Nr * Np);
+            volume(lin3) = metricData;
         else
             % Use interpolation for irregular grids
             [Pg, Rg] = meshgrid(pGrid, rGrid);
@@ -176,13 +172,8 @@ function [volume, pGrid, rGrid, lambdaGrid] = reshapeSoAToVolume(allData, metric
         volume = opts.FillValue * ones(Nr, Np);
 
         if isRegular && ~opts.Interpolate
-            for i = 1:N
-                pIdx = find(abs(pUnique - period(i)) < 1e-12 * max(1, abs(period(i))), 1);
-                rIdx = find(abs(rUnique - radius(i)) < 1e-12 * max(1, abs(radius(i))), 1);
-                if ~isempty(pIdx) && ~isempty(rIdx)
-                    volume(rIdx, pIdx) = metricData(i);
-                end
-            end
+            lin2 = sub2ind([Nr, Np], rIdxVec, pIdxVec);
+            volume(lin2) = metricData;
         else
             [Pg, Rg] = meshgrid(pGrid, rGrid);
             validMask = ~isnan(metricData);
