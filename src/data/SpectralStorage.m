@@ -338,6 +338,107 @@ classdef SpectralStorage
                 end
             end
         end
+
+        function enc = writeSidecarH5(M, metricName, h5Path, groupPath, subtype)
+            [N, L] = size(M);
+            if ~startsWith(groupPath, "/")
+                groupPath = "/" + groupPath;
+            end
+            dsPath = char(groupPath + "/" + string(metricName));
+            h5Char = char(h5Path);
+
+            SpectralStorage.ensureH5GroupAndReplace(h5Char, char(groupPath), dsPath);
+
+            chunkSize = [min(N, 2048), min(L, 64)];
+            minVal = NaN;
+            maxVal = NaN;
+            domain = "linear";
+
+            switch subtype
+                case "single"
+                    dataToWrite = single(M);
+                    dtype = 'single';
+                case "double"
+                    dataToWrite = double(M);
+                    dtype = 'double';
+                case "log_uint16"
+                    qEnc = SpectralStorage.encodeLogUint16(M, metricName);
+                    dataToWrite = qEnc.q;
+                    dtype = 'uint16';
+                    minVal = qEnc.minVal;
+                    maxVal = qEnc.maxVal;
+                    domain = qEnc.domain;
+            end
+
+            h5create(h5Char, dsPath, [N, L], ...
+                'Datatype', dtype, ...
+                'ChunkSize', chunkSize, ...
+                'Deflate', 4, ...
+                'Shuffle', true);
+            h5write(h5Char, dsPath, dataToWrite);
+
+            h5writeatt(h5Char, dsPath, 'storageType', char(subtype));
+            h5writeatt(h5Char, dsPath, 'domain', char(domain));
+            if isfinite(minVal)
+                h5writeatt(h5Char, dsPath, 'minVal', double(minVal));
+                h5writeatt(h5Char, dsPath, 'maxVal', double(maxVal));
+            end
+
+            [~, fName, fExt] = fileparts(h5Path);
+            enc = struct( ...
+                "codec", "sidecar_h5", ...
+                "h5File", string(h5Path), ...
+                "h5FileName", string(fName) + string(fExt), ...
+                "h5Dataset", string(dsPath), ...
+                "storageType", string(subtype), ...
+                "domain", string(domain), ...
+                "minVal", minVal, ...
+                "maxVal", maxVal, ...
+                "size", [N, L]);
+        end
+
+        function writeAxisMetadataH5(h5Path, groupPath, S)
+            h5Char = char(h5Path);
+            if ~startsWith(groupPath, "/")
+                groupPath = "/" + groupPath;
+            end
+            for axName = ["lambda", "RamanShift", "period", "radius"]
+                if isfield(S, axName) && isnumeric(S.(axName)) && ~isempty(S.(axName))
+                    arr = double(S.(axName));
+                    dsPath = char(groupPath + "/" + axName);
+                    SpectralStorage.ensureH5GroupAndReplace(h5Char, char(groupPath), dsPath);
+                    h5create(h5Char, dsPath, size(arr), 'Datatype', 'double');
+                    h5write(h5Char, dsPath, arr);
+                end
+            end
+        end
+
+        function ensureH5GroupAndReplace(h5Char, groupChar, dsChar)
+            if ~isfile(h5Char)
+                fid = H5F.create(h5Char, 'H5F_ACC_TRUNC', 'H5P_DEFAULT', 'H5P_DEFAULT');
+                H5F.close(fid);
+            end
+            fid = H5F.open(h5Char, 'H5F_ACC_RDWR', 'H5P_DEFAULT');
+            cFid = onCleanup(@() H5F.close(fid));
+            try
+                gid = H5G.open(fid, groupChar);
+                H5G.close(gid);
+            catch
+                gid = H5G.create(fid, groupChar, 'H5P_DEFAULT', 'H5P_DEFAULT', 'H5P_DEFAULT');
+                H5G.close(gid);
+            end
+            if H5L.exists(fid, dsChar, 'H5P_DEFAULT')
+                H5L.delete(fid, dsChar, 'H5P_DEFAULT');
+            end
+        end
+
+        function vals = decodeSidecarBlock(rawBlock, enc)
+            if isfield(enc, "storageType") && string(enc.storageType) == "log_uint16"
+                vals = SpectralStorage.decodeLogUint16Sub(uint16(rawBlock), enc);
+            else
+                vals = double(rawBlock);
+            end
+        end
     end
 
     %% Private Codec Helpers
@@ -504,108 +605,6 @@ classdef SpectralStorage
 
             unitLbl = ternary(domain == "log10", "dex", "abs");
             infoStr = sprintf("rank=%d/%d, RMSE=%.4g %s", k, L, estRmse, unitLbl);
-        end
-
-        function enc = writeSidecarH5(M, metricName, h5Path, groupPath, subtype)
-            [N, L] = size(M);
-            if ~startsWith(groupPath, "/")
-                groupPath = "/" + groupPath;
-            end
-            dsPath = char(groupPath + "/" + string(metricName));
-            h5Char = char(h5Path);
-
-            % Ensure parent group exists and remove pre-existing dataset cleanly
-            SpectralStorage.ensureH5GroupAndReplace(h5Char, char(groupPath), dsPath);
-
-            chunkSize = [min(N, 2048), min(L, 64)];
-            minVal = NaN;
-            maxVal = NaN;
-            domain = "linear";
-
-            switch subtype
-                case "single"
-                    dataToWrite = single(M);
-                    dtype = 'single';
-                case "double"
-                    dataToWrite = double(M);
-                    dtype = 'double';
-                case "log_uint16"
-                    qEnc = SpectralStorage.encodeLogUint16(M, metricName);
-                    dataToWrite = qEnc.q;
-                    dtype = 'uint16';
-                    minVal = qEnc.minVal;
-                    maxVal = qEnc.maxVal;
-                    domain = qEnc.domain;
-            end
-
-            h5create(h5Char, dsPath, [N, L], ...
-                'Datatype', dtype, ...
-                'ChunkSize', chunkSize, ...
-                'Deflate', 4, ...
-                'Shuffle', true);
-            h5write(h5Char, dsPath, dataToWrite);
-
-            h5writeatt(h5Char, dsPath, 'storageType', char(subtype));
-            h5writeatt(h5Char, dsPath, 'domain', char(domain));
-            if isfinite(minVal)
-                h5writeatt(h5Char, dsPath, 'minVal', double(minVal));
-                h5writeatt(h5Char, dsPath, 'maxVal', double(maxVal));
-            end
-
-            [~, fName, fExt] = fileparts(h5Path);
-            enc = struct( ...
-                "codec", "sidecar_h5", ...
-                "h5File", string(h5Path), ...
-                "h5FileName", string(fName) + string(fExt), ...
-                "h5Dataset", string(dsPath), ...
-                "storageType", string(subtype), ...
-                "domain", string(domain), ...
-                "minVal", minVal, ...
-                "maxVal", maxVal, ...
-                "size", [N, L]);
-        end
-
-        function writeAxisMetadataH5(h5Path, groupPath, S)
-            h5Char = char(h5Path);
-            if ~startsWith(groupPath, "/")
-                groupPath = "/" + groupPath;
-            end
-            for axName = ["lambda", "RamanShift", "period", "radius"]
-                if isfield(S, axName) && isnumeric(S.(axName)) && ~isempty(S.(axName))
-                    arr = double(S.(axName));
-                    dsPath = char(groupPath + "/" + axName);
-                    SpectralStorage.ensureH5GroupAndReplace(h5Char, char(groupPath), dsPath);
-                    h5create(h5Char, dsPath, size(arr), 'Datatype', 'double');
-                    h5write(h5Char, dsPath, arr);
-                end
-            end
-        end
-
-        function ensureH5GroupAndReplace(h5Char, groupChar, dsChar)
-            if ~isfile(h5Char)
-                fid = H5F.create(h5Char, 'H5F_ACC_TRUNC', 'H5P_DEFAULT', 'H5P_DEFAULT');
-                H5F.close(fid);
-            end
-            fid = H5F.open(h5Char, 'H5F_ACC_RDWR', 'H5P_DEFAULT');
-            cFid = onCleanup(@() H5F.close(fid));
-            try
-                gid = H5G.open(fid, groupChar);
-                H5G.close(gid);
-            catch
-                gid = H5G.create(fid, groupChar, 'H5P_DEFAULT', 'H5P_DEFAULT', 'H5P_DEFAULT');
-                H5G.close(gid);
-            end
-            if H5L.exists(fid, dsChar, 'H5P_DEFAULT')
-                H5L.delete(fid, dsChar, 'H5P_DEFAULT');
-            end
-        end
-
-        function vals = decodeSidecarBlock(rawBlock, enc)
-            if isfield(enc, "storageType") && string(enc.storageType) == "log_uint16"
-                vals = SpectralStorage.decodeLogUint16Sub(uint16(rawBlock), enc);
-            else
-                vals = double(rawBlock);
-            end
         end
 
         function p = resolveH5Path(h5File)
