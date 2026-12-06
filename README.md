@@ -3,7 +3,7 @@
 **Adaptive Sampling, Surrogate Training, Exploration and Refinement for Optimal Inverse Design**
 
 [![MATLAB](https://img.shields.io/badge/MATLAB-R2026a%20%7C%20R2026b-blue.svg)](https://www.mathworks.com/products/matlab.html)
-[![Version](https://img.shields.io/badge/Version-7.4.0-7f00e0.svg)](https://github.com/MahZadYar/ASSTEROID/releases)
+[![Version](https://img.shields.io/badge/Version-7.5.0-7f00e0.svg)](https://github.com/MahZadYar/ASSTEROID/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DOI](https://img.shields.io/badge/DOI-10.1021%2Facsnano.XXXXXXX-orange.svg)](#citation)
 [![Zenodo](https://img.shields.io/badge/Data-10.5281%2Fzenodo.XXXXXXX-blue.svg)](#dataset--trained-models)
@@ -290,8 +290,9 @@ The optimization canvas (Stage 5) provides a robust 4-step interactive cycle:
 Each stage can be executed independently from MATLAB scripts. Each script contains a self-documenting configuration block at the top:
 
 ```matlab
-% 1. Ingest raw COMSOL simulation sweep
+% 1. Ingest raw COMSOL simulation sweep (or export .mph probes + 3D near-fields to HDF5)
 run("scripts/pipeline/run_import_prl_sweep.m")
+% run("scripts/pipeline/run_export_comsol_h5.m")
 
 % 2. Synthesize adaptive sampling points for next simulation batch
 run("scripts/sampling/run_AdaptiveParameterSampling.m")
@@ -320,6 +321,11 @@ Comprehensive architectural specifications, mathematical formalisms, and user ma
 * [Surrogate Checkpoint Guide](docs/checkpoint_guide.md): Checkpointing, training interruption handling, and fine-tuning procedures.
 
 ---
+
+## What's New in Version 7.5.0
+
+* 🛰️ **Headless COMSOL 6.4 LiveLink → HDF5 Probe & Option A 3D Near-Field Pipeline (Non-UI)**: Added [`connectComsolLiveLink`](src/io/connectComsolLiveLink.m), [`inspectComsolModel`](src/io/inspectComsolModel.m), [`exportComsolToH5`](src/io/exportComsolToH5.m), [`ComsolH5Archive`](src/io/ComsolH5Archive.m), [`exportComsolArchiveConfig`](src/orchestration/exportComsolArchiveConfig.m), [`exportComsolArchiveWorkflow`](src/orchestration/exportComsolArchiveWorkflow.m), [`runComsolSweepToH5`](src/orchestration/runComsolSweepToH5.m), and CLI runner [`run_export_comsol_h5`](scripts/pipeline/run_export_comsol_h5.m) to extract COMSOL probe tables (`mphtable`) and Option A unstructured FEM volume/surface complex electric-field phasors (`mpheval`) into chunked, deflate-compressed, single-precision HDF5 archives—including a `solve_and_stream` outer sweep mode that avoids multi-gigabyte `.mph` files caused by `keepsol = all`.
+* ⚡ **Vectorized Two-Frequency Reciprocity EF Post-Processing from Exported Phasors**: Added [`computeTwoFreqEFFromFields`](src/physics/computeTwoFreqEFFromFields.m) to compute unconjugated, conjugated, isotropic-magnitude, and three-invariant two-frequency local $\mathrm{EF}(\mathbf{r}; \omega_L, \omega_R)$, $\mathrm{EF}^L(\mathbf{r})$, and exact simplex-integrated $\langle\mathrm{EF}\rangle_D$ / $\mathrm{EE}_D$ directly from archived complex $(E_x, E_y, E_z)$ tensors without re-running COMSOL.
 
 ## What's New in Version 7.3.0
 
@@ -409,7 +415,7 @@ Comprehensive test suites are located in [`tests/`](tests/). Run all tests to ve
 ```matlab
 setup_project
 
-% Run complete automated test suite (41 suites, 100% passing):
+% Run complete automated test suite (44 suites, 100% passing):
 summary = run_all_tests();
 disp(summary)
 
@@ -419,6 +425,7 @@ run("tests/test_unit_conversion.m")         % Dimensional unit consistency
 run("tests/test_interp_column_order.m")     % Spectral column alignment verification
 run("tests/test_defaults.m")                % Built-in dispersion and analyte checks
 run("tests/test_multi_analyte_pipeline.m")  % Multi-analyte *<KEY> suite & SelectedAnalytes
+run("tests/test_comsol_h5_export.m")        % COMSOL HDF5 archive & two-frequency EF math
 run("tests/test_surrogate_v2.m")            % Benchmark surrogate pipeline, log targets, AD gradients
 run("tests/test_gs_tensor.m")               % gs_tensor architecture, bounded heads, v3 features
 ```

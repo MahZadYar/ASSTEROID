@@ -20,7 +20,7 @@ This document extracts the **rationale** and **methodology** of the study (see `
 
 - ☄️ Unified GUI: `ASSTEROID` / `start_app` ([scripts/apps/assteroid_app.m](scripts/apps/assteroid_app.m)) with decoupled controller architecture in [`src/app/controllers/`](src/app/controllers/)
 - Headless CLI Workflow Runners:
-  - 📥 Stage 1 (Import): [scripts/pipeline/run_import_prl_sweep.m](scripts/pipeline/run_import_prl_sweep.m)
+  - 📥 Stage 1 (Import & COMSOL Archive): [scripts/pipeline/run_import_prl_sweep.m](scripts/pipeline/run_import_prl_sweep.m) (`.dat`/`.csv` sweep tables) & [scripts/pipeline/run_export_comsol_h5.m](scripts/pipeline/run_export_comsol_h5.m) / [src/io/exportComsolToH5.m](src/io/exportComsolToH5.m) (headless COMSOL 6.4 LiveLink probe & Option A 3D/2D near-field HDF5 archive)
   - 🎯 Stage 2 (Sampling): [scripts/sampling/run_AdaptiveParameterSampling.m](scripts/sampling/run_AdaptiveParameterSampling.m)
   - 🧠 Stage 3 (Train): [scripts/pipeline/run_dnn_pipeline.m](scripts/pipeline/run_dnn_pipeline.m)
   - 🔮 Stage 4 (Predict): [scripts/pipeline/run_prediction_vis.m](scripts/pipeline/run_prediction_vis.m) (internal `db.Pred` dense grids) & [scripts/pipeline/run_predict_vis_sidecar.m](scripts/pipeline/run_predict_vis_sidecar.m) / [src/modeling/predictVisualizationSidecar.m](src/modeling/predictVisualizationSidecar.m) (standalone expanded dual-frame $(P/\lambda_L, D/P)$ & $(P/\lambda_R, D/P)$ visualization sidecar HDF5 exports)
@@ -66,7 +66,7 @@ Key properties:
 Important implementation note:
 
 - This repository **treats** the spectral arrays `EE_V` (legacy alias `EF_vol`, representing $\mathrm{EE}_V(\Delta\widetilde{\nu})$) and `EE_S` (legacy alias `EF_surf`, representing $\mathrm{EE}_S(\Delta\widetilde{\nu})$) as the rigorous two-frequency unit-cell Enhancement Efficacy outputs (as evaluated via COMSOL `withsol` and scaled by `kappa_V`, `kappa_S` upon import into the SoA database).
-- The function [src/physics/compute_raman_ef.m](src/physics/compute_raman_ef.m) computes a **two-channel scalar product** from intensity volumes: $\mathrm{EF}(\omega_R)=M(\omega_R)\,M(\omega_L)$ where $M=|\mathbf{E}|^2$. This is useful for voxel-based post-processing and correlation diagnostics, but it is **not the full vector ORT dot-product** unless the upstream $M$ already encodes that physics.
+- The function [src/physics/compute_raman_ef.m](src/physics/compute_raman_ef.m) computes a **two-channel scalar product** from intensity volumes: $\mathrm{EF}(\omega_R)=M(\omega_R)\,M(\omega_L)$ where $M=|\mathbf{E}|^2$. This is useful for voxel-based post-processing and correlation diagnostics, but it is **not the full vector ORT dot-product** unless the upstream $M$ already encodes that physics. For exact complex vector reciprocity evaluation directly on exported FEM phasor meshes `(Ex, Ey, Ez)`, use [src/physics/computeTwoFreqEFFromFields.m](src/physics/computeTwoFreqEFFromFields.m).
 
 ### 2.2 Spatially-Aware Design Continuum & Unit-Cell Enhancement Efficacy $\mathrm{EE}_D(\Delta\widetilde{\nu})$ (Paper Eqs. 9–13)
 
@@ -157,7 +157,8 @@ The import workflow densifies discrete FEM spectra using **makima** interpolatio
 
 The COMSOL sweep export is parsed by:
 
-- [src/io/readSweepTable.m](src/io/readSweepTable.m) → [src/io/readComsolDat.m](src/io/readComsolDat.m)
+- [src/io/readSweepTable.m](src/io/readSweepTable.m) → [src/io/readComsolDat.m](src/io/readComsolDat.m) (ASCII `.dat`/`.csv` probe tables)
+- Headless LiveLink `.mph` → HDF5 extraction & solve-and-stream sweep: [src/io/connectComsolLiveLink.m](src/io/connectComsolLiveLink.m), [src/io/inspectComsolModel.m](src/io/inspectComsolModel.m), [src/io/exportComsolToH5.m](src/io/exportComsolToH5.m), [src/io/ComsolH5Archive.m](src/io/ComsolH5Archive.m), [src/orchestration/exportComsolArchiveConfig.m](src/orchestration/exportComsolArchiveConfig.m), [src/orchestration/exportComsolArchiveWorkflow.m](src/orchestration/exportComsolArchiveWorkflow.m), [src/orchestration/runComsolSweepToH5.m](src/orchestration/runComsolSweepToH5.m)
 
 Header normalization uses default aliases from:
 

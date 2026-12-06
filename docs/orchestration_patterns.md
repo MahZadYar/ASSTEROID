@@ -56,6 +56,7 @@ flowchart LR
 | 🔮 Stage 4 | Prediction & Landscape | `predictionVisConfig` | `runPredictionVisWorkflow` / `PredictionController` | Sub-nm Metric Contour Maps |
 | 🔍 Stage 5 | Maxima Localization | `localizeMaximaConfig` | `runLocalizationWorkflow` / `OptimizeController` | `visualizeMaximaResults` / Trajectories |
 | 🌌 Stage 6 | Multi-Dimensional Vis & Export | `session.visState` | `VisualizeController` | 1D Spectra, 2D Maps, 3D `viewer3d` |
+| 🛰️ CLI (Headless) | COMSOL LiveLink → HDF5 Archive | `exportComsolArchiveConfig` | `exportComsolArchiveWorkflow` / `runComsolSweepToH5` | `ComsolH5Archive` + `computeTwoFreqEFFromFields` |
 
 ---
 

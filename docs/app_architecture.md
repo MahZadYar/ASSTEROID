@@ -262,8 +262,8 @@ setup_project;
 summary = run_all_tests();
 ```
 
-- **Total Test Suites:** 40
-- **Current Pass Rate:** 100% (40/40 passing)
+- **Total Test Suites:** 44
+- **Current Pass Rate:** 100% (44/44 passing)
 - **Dedicated Controller Tests:**
   - `tests/test_database_controller.m`
   - `tests/test_database_engine.m`
