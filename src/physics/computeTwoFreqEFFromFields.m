@@ -184,6 +184,9 @@ end
 
 function measures = computeSimplexMeasures(coords, elements, edim)
     elem = double(elements);
+    if min(elem, [], 'all') == 0
+        elem = elem + 1;
+    end
     p1 = coords(:, elem(1, :));
     p2 = coords(:, elem(2, :));
     p3 = coords(:, elem(3, :));
@@ -205,11 +208,15 @@ function measures = computeSimplexMeasures(coords, elements, edim)
 end
 
 function elemMean = computeElementVertexAverage(nodeVals, elements)
-    [nVert, nElem] = size(elements);
+    elem = double(elements);
+    if min(elem, [], 'all') == 0
+        elem = elem + 1;
+    end
+    [nVert, nElem] = size(elem);
     nWl = size(nodeVals, 2);
     elemMean = zeros(nElem, nWl);
     for v = 1:nVert
-        elemMean = elemMean + nodeVals(elements(v, :), :);
+        elemMean = elemMean + nodeVals(elem(v, :), :);
     end
     elemMean = elemMean / nVert;
 end

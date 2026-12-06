@@ -82,7 +82,11 @@ function info = inspectComsolModel(model, options)
     for i = 1:numel(solTags)
         st = solTags(i);
         sub = sinfo.(char(st));
-        dsets = string(sub.dataset(:));
+        if ischar(sub.dataset)
+            dsets = string(sub.dataset);
+        else
+            dsets = string(sub.dataset(:));
+        end
 
         det = solDetails(i);
         det.soltag = st;
@@ -223,10 +227,23 @@ end
 function dset = pickRecommendedDataset(solDetails, dsTable)
     dset = "";
     if ~isempty(solDetails)
-        % Prefer parametric solution store (often sol2 / dset2) when it has stored outer solutions
-        [~, idx] = max([solDetails.numOuter] .* 1000 + [solDetails.numInner]);
-        if ~isempty(idx) && strlength(solDetails(idx).primaryDataset) > 0
-            dset = solDetails(idx).primaryDataset;
+        % Aggregate ParametricStore counts per dataset (COMSOL reports each su# as its own ParametricStore)
+        allDsets = unique([solDetails.primaryDataset]);
+        allDsets = allDsets(strlength(allDsets) > 0);
+        bestScore = -1;
+        for k = 1:numel(allDsets)
+            ds = allDsets(k);
+            hits = solDetails([solDetails.primaryDataset] == ds);
+            nStore = sum([hits.sequencetype] == "ParametricStore");
+            nParam = sum([hits.sequencetype] == "Parametric");
+            maxIn = max([hits.numInner]);
+            score = max(nStore, 1) * 10000 + nParam * 5000 + maxIn;
+            if score > bestScore
+                bestScore = score;
+                dset = ds;
+            end
+        end
+        if strlength(dset) > 0
             return;
         end
     end

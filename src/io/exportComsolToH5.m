@@ -252,7 +252,11 @@ function nNodes = exportSingleRegion(model, h5File, geomKey, regionName, ...
             coords = single(pd.p);
             nNodes = size(coords, 2);
             if isfield(pd, 't') && ~isempty(pd.t)
-                elements = uint32(pd.t);
+                tRaw = double(pd.t);
+                if min(tRaw, [], 'all') == 0
+                    tRaw = tRaw + 1;
+                end
+                elements = uint32(tRaw);
             else
                 elements = uint32.empty(0, 0);
             end
@@ -354,30 +358,90 @@ function solDet = findSolDetailForDataset(info, dsetTag)
     solDet = struct( ...
         "soltag", "", "study", "", "sequencetype", "", "datasets", strings(0,1), ...
         "primaryDataset", dsetTag, "numMesh", 1, "numOuter", 0, "numInner", 0, ...
-        "outerNames", strings(0,1), "outerValues", [], "innerName", "", "innerValues", []);
+        "outerNames", strings(0,1), "outerValues", [], "innerName", "", "innerValues", [], ...
+        "map", [], "parameters", strings(0,1), "mapheaders", strings(0,1));
     if isempty(info.solDetails)
         return;
     end
+
+    matches = false(numel(info.solDetails), 1);
     for i = 1:numel(info.solDetails)
         if any(info.solDetails(i).datasets == dsetTag)
-            solDet = info.solDetails(i);
-            break;
+            matches(i) = true;
         end
     end
-    % Merge map from solutionInfo if available
-    if isfield(info.solutionInfo, char(solDet.soltag))
-        sSub = info.solutionInfo.(char(solDet.soltag));
-        solDet.map = sSub.map;
-        solDet.parameters = string(sSub.parameters(:));
-        if isfield(sSub, 'mapheaders')
-            solDet.mapheaders = string(sSub.mapheaders(:));
+    if ~any(matches)
+        return;
+    end
+
+    cand = info.solDetails(matches);
+    storeMask = ([cand.sequencetype] == "ParametricStore");
+    if any(storeMask)
+        stores = cand(storeMask);
+        paramHits = cand([cand.sequencetype] == "Parametric");
+        if ~isempty(paramHits)
+            solDet.soltag = paramHits(1).soltag;
+            solDet.study = paramHits(1).study;
+            solDet.sequencetype = "Parametric";
         else
-            solDet.mapheaders = strings(0, 1);
+            solDet.soltag = stores(1).soltag;
+            solDet.study = stores(1).study;
+            solDet.sequencetype = "ParametricStore";
         end
+        solDet.datasets = dsetTag;
+        solDet.primaryDataset = dsetTag;
+        solDet.numOuter = numel(stores);
+        solDet.numMesh = numel(stores);
+        solDet.outerNames = stores(1).outerNames;
+        solDet.innerName = stores(1).innerName;
+        solDet.innerValues = stores(1).innerValues;
+        solDet.numInner = stores(1).numInner;
+
+        % Assemble [nOuterParams x numOuter] outerValues and combined map across stores
+        nP = numel(solDet.outerNames);
+        if nP > 0
+            ov = nan(nP, numel(stores));
+            for k = 1:numel(stores)
+                if ~isempty(stores(k).outerValues) && size(stores(k).outerValues, 1) == nP
+                    ov(:, k) = stores(k).outerValues(:, 1);
+                end
+            end
+            solDet.outerValues = ov;
+        end
+
+        combinedMap = [];
+        for k = 1:numel(stores)
+            stTag = char(stores(k).soltag);
+            if isfield(info.solutionInfo, stTag)
+                sSub = info.solutionInfo.(stTag);
+                if isempty(solDet.parameters)
+                    solDet.parameters = string(sSub.parameters(:));
+                end
+                if isempty(solDet.mapheaders) && isfield(sSub, 'mapheaders')
+                    solDet.mapheaders = string(sSub.mapheaders(:));
+                end
+                if ~isempty(sSub.map)
+                    m = sSub.map;
+                    m(:, end) = k; % assign sequential outersolnum 1..numOuter
+                    combinedMap = [combinedMap; m]; %#ok<AGROW>
+                end
+            end
+        end
+        solDet.map = combinedMap;
     else
-        solDet.map = [];
-        solDet.parameters = strings(0, 1);
-        solDet.mapheaders = strings(0, 1);
+        base = cand(1);
+        flds = fieldnames(base);
+        for f = 1:numel(flds)
+            solDet.(flds{f}) = base.(flds{f});
+        end
+        if isfield(info.solutionInfo, char(solDet.soltag))
+            sSub = info.solutionInfo.(char(solDet.soltag));
+            solDet.map = sSub.map;
+            solDet.parameters = string(sSub.parameters(:));
+            if isfield(sSub, 'mapheaders')
+                solDet.mapheaders = string(sSub.mapheaders(:));
+            end
+        end
     end
 end
 

@@ -123,6 +123,12 @@ assert(abs(resUnconj.EF_mean(2) - expectedUnconjW2) < 1e-11, "Unconjugated two-f
 assert(abs(resConj.EF_mean(2) - expectedConjW2) < 1e-11, "Conjugated two-frequency EF mismatch.");
 assert(abs(resUnconj.EF_max_laser - 36.0) < 1e-11, "Laser EF_max mismatch (||[1+2i,1,0]||^4 = 6^2 = 36).");
 
+% Verify 0-based element connectivity (as returned by COMSOL mpheval pd.t) is auto-normalized
+resZeroIdx = computeTwoFreqEFFromFields(E_const, [785, 850], ...
+    Coords=cubeCoords, Elements=cubeTets - 1, PeriodNm=850, RadiusNm=220);
+assert(abs(resZeroIdx.accessible_measure - 1.0) < 1e-12, "0-based element normalization failed.");
+assert(abs(resZeroIdx.EF_mean(2) - expectedUnconjW2) < 1e-11, "0-based element EF_mean mismatch.");
+
 % Surface integral on unit square (area = 1.0)
 E_sq = zeros(4, 3, 2);
 E_sq(:, :, 1) = repmat([2, 0, 0], 4, 1);
