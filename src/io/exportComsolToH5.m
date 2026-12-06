@@ -45,8 +45,8 @@ function report = exportComsolToH5(modelOrPath, outputH5, options)
         options.Dataset (1,1) string = ""
         options.TableTags string = string.empty(0, 1)
         options.ExportRegions string = ["volume", "surface"]
-        options.VolumeSelection = "sel9"
-        options.SurfaceSelection = "sel8"
+        options.VolumeSelection = "sel3"
+        options.SurfaceSelection = "sel2"
         options.VolumeExprs (1,3) string = ["ewfd.Ex", "ewfd.Ey", "ewfd.Ez"]
         options.SurfaceExprs (1,3) string = ["Ex_air", "Ey_air", "Ez_air"]
         options.OuterSolIndices = "all"
@@ -143,8 +143,8 @@ function report = exportComsolToH5(modelOrPath, outputH5, options)
         useOuterArg = false;
     end
 
-    volSel = resolveSelectionArg(options.VolumeSelection, info.selections, "SERS Volume Accessible");
-    surfSel = resolveSelectionArg(options.SurfaceSelection, info.selections, "SERS Surface Accessible");
+    volSel = resolveSelectionArg(options.VolumeSelection, info.selections, "SERS Volume");
+    surfSel = resolveSelectionArg(options.SurfaceSelection, info.selections, "SERS Surface");
     wantVol = any(lower(string(options.ExportRegions)) == "volume");
     wantSurf = any(lower(string(options.ExportRegions)) == "surface");
 

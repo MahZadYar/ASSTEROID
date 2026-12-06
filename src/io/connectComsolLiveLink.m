@@ -165,8 +165,8 @@ function ensureMatlabJvmReady(comsolRoot)
         bundledJre = fullfile(comsolRoot, "java", "win64", "jre");
         hint = "";
         if isfolder(bundledJre)
-            hint = sprintf(" Set MATLAB_JAVA=""%s"" before starting MATLAB, or run jenv(""%s"") and restart MATLAB.", ...
-                bundledJre, bundledJre);
+            hint = sprintf(" Launch via scripts/pipeline/run_export_comsol_h5.ps1 or set MATLAB_JAVA=""%s"" for that process only (keeps MATLAB's global jenv unchanged).", ...
+                bundledJre);
         end
         error("connectComsolLiveLink:NoJavaRuntime", ...
             "MATLAB does not have a configured Java Runtime Environment (jenv.Library is empty).%s", hint);
