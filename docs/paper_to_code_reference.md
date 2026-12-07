@@ -91,7 +91,7 @@ $$
 \mathrm{EE}_V(\Delta\widetilde{\nu}) \equiv \mathrm{EE}_V(\omega_L, \omega_R) = \kappa_V \langle \mathrm{EF}(\mathbf{r}; \omega_L, \omega_R) \rangle_V = \frac{1}{V_{\text{cell}}} \iiint_{\Omega_V} \mathrm{EF}(\mathbf{r}; \omega_L, \omega_R)\, \mathrm{d}V
 $$
 
-where the hexagonal unit-cell footprint is $A_{\text{cell}}=\tfrac{\sqrt{3}}{2}P^2$ and the reference empty unit-cell sensing volume is $V_{\text{cell}} = H_{\text{cell}} A_{\text{cell}}$ (with $H_{\text{cell}} = h_{\text{sup}}/2 = 1500\text{ nm}$).
+where the hexagonal unit-cell footprint is $A_{\text{cell}}=\tfrac{\sqrt{3}}{2}P^2$ and the reference empty unit-cell sensing volume is $V_{\text{cell}} = h_{\text{sup}} A_{\text{cell}}$ (with $h_{\text{sup}} = 3000\text{ nm}$).
 
 Evaluating $\mathrm{EE}_D(\Delta\widetilde{\nu})$ at zero Stokes shift ($\Delta\widetilde{\nu} = 0 \iff \omega_R = \omega_L$) yields the **single-wavelength spatially integrated Enhancement Efficacy benchmarks** $\mathrm{EE}_S^L$ and $\mathrm{EE}_V^L$:
 
@@ -184,7 +184,7 @@ In [src/orchestration/runImportSweepWorkflow.m](src/orchestration/runImportSweep
 - Surface loading capacity factor (`kappa_S`):
   $$\kappa_S = \frac{A_{\text{cell}}+4\pi r^2}{A_{\text{cell}}} = 1 + \frac{2\pi}{\sqrt{3}}\left(\frac{D}{P}\right)^2$$
 - Volumetric loading / exclusion factor (`kappa_V`):
-  $$\kappa_V = \frac{H_{\text{cell}}\,A_{\text{cell}}-\tfrac{4}{3}\pi r^3}{H_{\text{cell}}\,A_{\text{cell}}} = 1 - \frac{\pi D^3}{3\sqrt{3} h_{\text{sup}} P^2}$$
+  $$\kappa_V = \frac{h_{\text{sup}}\,A_{\text{cell}}-\tfrac{4}{3}\pi r^3}{h_{\text{sup}}\,A_{\text{cell}}} = 1 - \frac{8\pi r^3}{3\sqrt{3} h_{\text{sup}} P^2} = 1 - \frac{\pi D^3}{3\sqrt{3} h_{\text{sup}} P^2}$$
 
 and then (when raw domain-averaged quantities are imported):
 

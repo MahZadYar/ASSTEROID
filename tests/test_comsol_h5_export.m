@@ -120,6 +120,9 @@ expectedUnconjW2 = abs((1 + 2i)^2 - 1i)^2; % (-3 + 4i - i)^2 => |-3 + 3i|^2 = 18
 expectedConjW2   = abs(abs(1 + 2i)^2 - 1i)^2; % |5 - i|^2 = 26
 assert(abs(resUnconj.accessible_measure - 1.0) < 1e-12, "Unit cube tetrahedral volume must be 1.0.");
 assert(abs(resUnconj.EF_mean(2) - expectedUnconjW2) < 1e-11, "Unconjugated two-frequency EF mismatch.");
+expectedKappaV = 1.0 - pi * ((440.0)^3) / (3.0 * sqrt(3.0) * 3000.0 * (850.0^2));
+assert(abs(resUnconj.kappa - expectedKappaV) < 1e-12, "kappa_V must normalize by full h_sup=3000 nm cell height.");
+assert(abs(resUnconj.EE(2) - expectedKappaV * expectedUnconjW2) < 1e-11, "Volumetric EE mismatch.");
 assert(abs(resConj.EF_mean(2) - expectedConjW2) < 1e-11, "Conjugated two-frequency EF mismatch.");
 assert(abs(resUnconj.EF_max_laser - 36.0) < 1e-11, "Laser EF_max mismatch (||[1+2i,1,0]||^4 = 6^2 = 36).");
 

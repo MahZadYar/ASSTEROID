@@ -28,7 +28,7 @@ function res = computeTwoFreqEFFromFields(E, lambdaNm, options)
 %       ElementDim       - 3 (volume) or 2 (surface); auto-inferred from size(Elements,1) if 0
 %       PeriodNm         - Unit-cell pitch P in nm (optional, for kappa_D and EE_D)
 %       RadiusNm         - Nanoparticle radius r in nm (optional, for analytic kappa_D)
-%       HSupNm           - Total superstrate height h_sup in nm (default: 3000; H_cell = h_sup/2)
+%       HSupNm           - Reference unit-cell superstrate sensing height h_sup in nm (default: 3000)
 %       KappaOverride    - Explicit scalar kappa_D override if already known (optional)
 %       ReturnNodeEF     - Return full [N_nodes x N_wl] EF matrix (default: true)
 %
@@ -233,7 +233,7 @@ function kappa = resolveKappa(options, edim, totalMeas)
 
     P = options.PeriodNm;
     A_cell = (sqrt(3) / 2.0) * (P ^ 2);
-    H_cell = options.HSupNm / 2.0;
+    H_cell = options.HSupNm;
 
     if edim == 2
         if options.RadiusNm > 0
