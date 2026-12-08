@@ -120,6 +120,27 @@ row = fem.scalar(fem.scalar.Metric == "EE_V_broad", :);
 assert(abs(row.MedianAPE_Pct - 2) < 1e-6, "A uniform 2% bias must give 2% APE on EE_V_broad.");
 fprintf("  ✓ Step 5: Tier 4 evaluation on imported branch verified.\n");
 
+%% Step 6: COMSOL export with (m) geometry columns converts automatically to nm
+fileMeters = fullfile(testDir, "optima_meters.dat");
+fidM = fopen(fileMeters, 'w');
+fprintf(fidM, "%% Model: Hexagonal Lattice\n%% Version: 6.4\n%% Date: Today\n%% Table: Optima meters\n");
+fprintf(fidM, "%% %-22s %-22s %-25s %-20s %-20s %-20s %-20s\n", ...
+    "period (m)", "particle_r (m)", "lambda0 (nm)", "Abs (%)", "EE_V (1)", "EE_S (1)", "EF_max (1)");
+for g = 1:size(femGeoms, 1)
+    for w = 1:numel(lambdaA)
+        fprintf(fidM, "  %-22.10e %-22.10e %-25.8f %-20.6f %-20.6f %-20.6f %-20.6f\n", ...
+            femGeoms(g, 1) * 1e-9, femGeoms(g, 2) * 1e-9, lambdaA(w), 50, 100*g, 1000*g, 1e4*g);
+    end
+end
+fclose(fidM);
+cfgM = importSweepConfig(WorkDir=testDir, InputFile=fileMeters, OutputFile="", DatabaseFile="", ...
+    LaserWavelength=laserWl, RamanWindow=[100, 4200], Mode="rebuild", ...
+    TargetBranch="Optima.Sim", ExistingDb=db, OptimaMatchTolerance=0.5);
+resM = runImportSweepWorkflow(cfgM, ProgressReporter.silent());
+assert(isequal(resM.db.Optima.Sim.isVerified(:)', [1 1 1 0]), "(m) -> (nm) conversion must match saved optima.");
+assert(abs(resM.db.Optima.Sim.femPeriod(1) - 900.04) < 1e-6, "femPeriod must be stored in nm.");
+fprintf("  ✓ Step 6: (m) -> (nm) unit normalization verified.\n");
+
 fprintf("=== ALL OPTIMA VERIFICATION IMPORT TESTS PASSED! ===\n");
 end
 

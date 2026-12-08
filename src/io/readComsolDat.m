@@ -118,7 +118,30 @@ emptyIdx = cellfun(@isempty, mappedNames);
 mappedNames(emptyIdx) = fallbackNames(emptyIdx);
 
 mappedNames = matlab.lang.makeUniqueStrings(mappedNames, {}, namelengthmax);
+dataMatrix = normalizeLengthColumnUnits(dataMatrix, mappedNames, rawNames);
 T = array2table(dataMatrix, 'VariableNames', mappedNames);
 
 clear cleanupObj;
+end
+
+function dataMatrix = normalizeLengthColumnUnits(dataMatrix, mappedNames, rawNames)
+    lengthCols = {'period', 'p', 'particle_r', 'radius', 'r', 'gap', ...
+                  'thickness', 'height', 'pitch', 'diameter', ...
+                  'lambda', 'wavelength', 'wl', 'lambda0'};
+    for ii = 1:numel(mappedNames)
+        baseName = regexprep(lower(mappedNames{ii}), '_\d+$', '');
+        if ~any(strcmp(baseName, lengthCols))
+            continue;
+        end
+        tok = regexp(rawNames{ii}, '\(\s*([^)]+?)\s*\)', 'tokens', 'once');
+        if isempty(tok)
+            continue;
+        end
+        unitStr = lower(strtrim(tok{1}));
+        if strcmp(unitStr, 'm')
+            dataMatrix(:, ii) = dataMatrix(:, ii) * 1e9;
+        elseif any(strcmp(unitStr, {'um', 'µm', 'μm'}))
+            dataMatrix(:, ii) = dataMatrix(:, ii) * 1e3;
+        end
+    end
 end
