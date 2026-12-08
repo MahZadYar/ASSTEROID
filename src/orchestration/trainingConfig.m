@@ -20,7 +20,7 @@ function cfg = trainingConfig(options)
 %       Verbose             – Console progress (logical, true)
 %       Holdout             – Fraction for val+test (0-1, 0.2)
 %       ValSplit            – Validation share of holdout (0-1, 0.5)
-%       FeatureSchema       – "v3_physics" (default) | "v2_physics" | "v1_legacy"
+%       FeatureSchema       – "v4_ray" (default) | "v3_physics" | "v2_physics" | "v1_legacy"
 %       SplitMode           – "geometry" (default, no (P,r) leakage) | "row"
 %       IncludeVerticalGap  – v2 only: add h_gap/lambda feature (logical, false; ignored for v3)
 %       GapHeightUm         – v2 only: vertical gap height in µm (0.005)
@@ -85,13 +85,13 @@ arguments
     options.ContinueTraining    (1,1) logical = false
     options.RatioLimit          (1,2) double  = [0, 0.49]
     options.MetricsToTrain      (1,:) string  = "auto"
-    options.MaxEpochs           (1,1) double  {mustBePositive, mustBeInteger} = 1000
+    options.MaxEpochs           (1,1) double  {mustBePositive, mustBeInteger} = 10000
     options.MiniBatchSize       (1,1) double  {mustBePositive, mustBeInteger} = 1024
     options.LearningRate        (1,1) double  {mustBePositive} = 1e-5
     options.Verbose             (1,1) logical = true
     options.Holdout             (1,1) double  {mustBeBetween(options.Holdout,0,1)} = 0.2
     options.ValSplit            (1,1) double  {mustBeBetween(options.ValSplit,0,1)} = 0.5
-    options.FeatureSchema       (1,1) string  {mustBeMember(options.FeatureSchema, ["v4_ray", "v3_physics", "v2_physics", "v1_legacy"])} = "v3_physics"
+    options.FeatureSchema       (1,1) string  {mustBeMember(options.FeatureSchema, ["v4_ray", "v3_physics", "v2_physics", "v1_legacy"])} = "v4_ray"
     options.SplitMode           (1,1) string  {mustBeMember(options.SplitMode, ["geometry", "row"])} = "geometry"
     options.IncludeOptimaSim    (1,1) logical = false
     options.OptimaSimSplit      (1,1) string  {mustBeMember(options.OptimaSimSplit, ["stratified", "train_only"])} = "stratified"

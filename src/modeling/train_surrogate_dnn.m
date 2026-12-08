@@ -37,8 +37,8 @@ function model = train_surrogate_dnn(dataset, options)
 
 arguments
     dataset struct {mustBeDatasetStruct(dataset)}
-    options.MaxEpochs (1,1) uint32 {mustBePositive} = 1000
-    options.MiniBatchSize (1,1) uint32 {mustBePositive} = 512
+    options.MaxEpochs (1,1) uint32 {mustBePositive} = 10000
+    options.MiniBatchSize (1,1) uint32 {mustBePositive} = 1024
     options.LearningRate (1,1) double {mustBePositive} = 1e-5
     options.Layers = []
     options.NetworkConfig (1,1) struct = struct()
@@ -48,8 +48,8 @@ arguments
     options.LossFunction (1,1) string = "mse"
     options.SampleWeighting (1,1) string {mustBeMember(options.SampleWeighting, ["none", "idw"])} = "none"
     options.LearnRateSchedule (1,1) string = "polynomial"
-    options.LearnRateDropFactor (1,1) double = 0.1
-    options.LearnRateDropPeriod (1,1) double {mustBePositive, mustBeInteger} = 10
+    options.LearnRateDropFactor (1,1) double = 0.85
+    options.LearnRateDropPeriod (1,1) double {mustBePositive, mustBeInteger} = 5
     options.GradientThreshold (1,1) double = inf
     options.GradientThresholdMethod (1,1) string = "l2norm"
     options.L2Regularization (1,1) double {mustBeNonnegative} = 0.0001

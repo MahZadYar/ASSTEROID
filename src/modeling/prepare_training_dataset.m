@@ -15,7 +15,7 @@ function dataset = prepare_training_dataset(allData, ri, options)
 %   TargetFields    (default "auto") - spectral target names to train on;
 %                   "auto" discovers available 2D spectral targets in allData
 %                   (prioritising Abs, EF_max, EE_V, EE_S when present)
-%   FeatureSchema   (default "v3_physics") - "v4_ray" | "v3_physics" | "v2_physics" | "v1_legacy"
+%   FeatureSchema   (default "v4_ray") - "v4_ray" | "v3_physics" | "v2_physics" | "v1_legacy"
 %                   v4_ray: 9 co-moving dual-frame features [log(P/lamL),
 %                   log(r/lamL), log g_norm, log(P/lam), log(r/lam),
 %                   log(lam/lamL), eps1, eps2, log(h_gap/r)].
@@ -49,7 +49,7 @@ arguments
     options.FeatureLogTransform (1,1) logical = true
     options.IncludeRatios (1,1) logical = true
     options.TargetLogTransform (1,1) logical = true
-    options.FeatureSchema (1,1) string {mustBeMember(options.FeatureSchema, ["v4_ray", "v3_physics", "v2_physics", "v1_legacy"])} = "v3_physics"
+    options.FeatureSchema (1,1) string {mustBeMember(options.FeatureSchema, ["v4_ray", "v3_physics", "v2_physics", "v1_legacy"])} = "v4_ray"
     options.SplitMode (1,1) string {mustBeMember(options.SplitMode, ["geometry", "row"])} = "geometry"
     options.IncludeVerticalGap (1,1) logical = false
     options.GapHeightUm (1,1) double {mustBePositive} = 0.005

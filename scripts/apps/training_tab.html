@@ -253,7 +253,7 @@ function setup(htmlComponent) {
 }
 
 function toggleFeatureSchema() {
-    var schema = val("featureSchema") || "v3_physics";
+    var schema = val("featureSchema") || "v4_ray";
     var v2Box = document.getElementById("v2PhysicsContainer");
     var v1Box = document.getElementById("v1LegacyContainer");
     if (schema === "v1_legacy") {
@@ -405,13 +405,13 @@ function collectConfig() {
         includeOptimaSim: chk("includeOptimaSim"),
         optimaSimSplit: val("optimaSimSplit") || "stratified",
         saveArtifacts: chk("saveArtifacts"),
-        featureSchema: val("featureSchema") || "v3_physics",
+        featureSchema: val("featureSchema") || "v4_ray",
         includeVerticalGap: (val("featureSchema") === "v2_physics") ? chk("includeVerticalGap") : false,
         gapHeightUm: num("gapHeightUm") || 0.005,
         featureLogTransform: chk("featureLogTransform"),
         includeRatios: (val("featureSchema") === "v1_legacy") ? chk("includeRatios") : false,
         targetLogTransform: chk("targetLogTransform"),
-        architecture: val("architecture") || "gs_tensor",
+        architecture: val("architecture") || "ray_tensor",
         // ray_tensor / gs_tensor / lean_resnet sizes
         modelWidth: num("modelWidth") || 256,
         numBlocks: isNaN(parseInt(val("numBlocks"), 10)) ? 2 : parseInt(val("numBlocks"), 10),
@@ -444,7 +444,7 @@ function isLegacyArch(arch) {
 
 var LAST_ARCH_FAMILY = "gs";
 function toggleArchitectureMode() {
-    var arch = val("architecture") || "gs_tensor";
+    var arch = val("architecture") || "ray_tensor";
     var legacy = isLegacyArch(arch);
     var isRay = (arch === "ray_tensor");
     var gsBox = document.getElementById("gsArchContainer");
@@ -492,8 +492,8 @@ function updateParamEstimate() {
     var el = document.getElementById("paramEstimate");
     if (!el) return;
     try {
-        var arch = val("architecture") || "gs_tensor";
-        var schema = val("featureSchema") || "v3_physics";
+        var arch = val("architecture") || "ray_tensor";
+        var schema = val("featureSchema") || "v4_ray";
         var F;
         if (schema === "v1_legacy") {
             F = chk("includeRatios") ? 8 : 5;
@@ -598,7 +598,7 @@ function runTraining() {
     setStatus("running", "Training...");
 
     // Reset epoch progress and metric pills
-    var maxEp = num("maxEpochs") || 1000;
+    var maxEp = num("maxEpochs") || 10000;
     var epLbl = document.getElementById("epochProgressLabel");
     if (epLbl) epLbl.textContent = "Epoch: 0 / " + maxEp;
     var pctLbl = document.getElementById("epochPercentLabel");
@@ -1220,8 +1220,8 @@ document.addEventListener("DOMContentLoaded", function() {
             <div class="field">
                 <label for="featureSchema">Input Feature Schema</label>
                 <select id="featureSchema" onchange="toggleFeatureSchema()">
-                    <option value="v3_physics" selected>v3 Physics-Informed Invariants (8D, log lateral gap, no redundant h/λ) — v6.3 default</option>
-                    <option value="v4_ray">v4 Co-Moving Ray Invariants (9D, shared Pump/Stokes frames + zero-origin shift) — for ray_tensor</option>
+                    <option value="v4_ray" selected>v4 Co-Moving Ray Invariants (9D, shared Pump/Stokes frames + zero-origin shift) — default</option>
+                    <option value="v3_physics">v3 Physics-Informed Invariants (8D, log lateral gap, no redundant h/λ) — v6.3</option>
                     <option value="v2_physics">v2 Physics-Informed Invariants (linear g_norm, optional h/λ)</option>
                     <option value="v1_legacy">v1 Legacy (Dimensionless ratios: p/λ, r/λ, p/r)</option>
                 </select>
@@ -1232,7 +1232,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 <div class="info-card" style="border-left: 3px solid var(--accent);">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                         <strong style="color:var(--text-primary); font-size:12px;">Electrodynamic Invariant Space</strong>
-                        <span class="badge-tag badge-physics" id="physicsSchemaBadge">v3_physics active</span>
+                        <span class="badge-tag badge-physics" id="physicsSchemaBadge">v4_ray active</span>
                     </div>
                     <div style="color:var(--text-secondary); margin-bottom:8px;">
                         Eliminates collinear log-space redundancy by retiring ratio
@@ -1343,8 +1343,8 @@ document.addEventListener("DOMContentLoaded", function() {
             <div class="field">
                 <label>Backbone Architecture</label>
                 <select id="architecture" onchange="toggleArchitectureMode()">
-                    <option value="gs_tensor" selected>Geometry–Spectrum Factorized Tensor Network (gs_tensor, v6.3 default)</option>
-                    <option value="ray_tensor">Co-Moving Dual-Frame Ray Tensor Network (ray_tensor, v7.1 — linear λ-ray projection)</option>
+                    <option value="ray_tensor" selected>Co-Moving Dual-Frame Ray Tensor Network (ray_tensor, v7.3 default)</option>
+                    <option value="gs_tensor">Geometry–Spectrum Factorized Tensor Network (gs_tensor, v6.3)</option>
                     <option value="lean_resnet">Lean Residual MLP (lean_resnet, gs_tensor ablation without geometry gates)</option>
                     <option value="tensor_resnet">Legacy: Low-Rank Tensor-Product ResNet (tensor_resnet, ≤ v6.2)</option>
                     <option value="resnet">Legacy: Standard Residual Network (resnet)</option>
@@ -1368,7 +1368,7 @@ document.addEventListener("DOMContentLoaded", function() {
                         <input type="number" id="numBlocks" value="2" step="1" min="0" max="8" oninput="updateParamEstimate()">
                     </div>
                 </div>
-                <div class="field-row" id="geoSizeRow">
+                <div class="field-row" id="geoSizeRow" style="display:none;">
                     <div class="field">
                         <label>Geometry Encoder Width</label>
                         <input type="number" id="geoWidth" value="128" step="16" min="4" oninput="updateParamEstimate()">
@@ -1378,7 +1378,7 @@ document.addEventListener("DOMContentLoaded", function() {
                         <input type="number" id="geoDepth" value="2" step="1" min="0" max="6" oninput="updateParamEstimate()">
                     </div>
                 </div>
-                <div class="field-row" id="rayArchRow" style="display:none;">
+                <div class="field-row" id="rayArchRow" style="display:flex;">
                     <div class="field">
                         <label>Dispersion Stream Width</label>
                         <input type="number" id="dispWidth" value="32" step="8" min="8" oninput="updateParamEstimate()">
@@ -1395,7 +1395,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     </div>
                 </div>
                 <div class="field-row">
-                    <div class="field" id="specFeaturesRow">
+                    <div class="field" id="specFeaturesRow" style="display:none;">
                         <label>Spectral Branch Features</label>
                         <select id="specFeatures" onchange="updateParamEstimate()">
                             <option value="all" selected>All Features (8D, default)</option>
@@ -1476,7 +1476,7 @@ document.addEventListener("DOMContentLoaded", function() {
             <div class="field-row">
                 <div class="field">
                     <label>Max Epochs</label>
-                    <input type="number" id="maxEpochs" value="1000" step="1000" min="1">
+                    <input type="number" id="maxEpochs" value="10000" step="1000" min="1">
                 </div>
                 <div class="field">
                     <label>Mini-Batch Size</label>
@@ -1827,7 +1827,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         <!-- Epoch-based progress counter & percentage -->
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; font-size:11px;">
-            <span id="epochProgressLabel" style="font-weight:600; color:var(--text-primary);">Epoch: 0 / 200</span>
+            <span id="epochProgressLabel" style="font-weight:600; color:var(--text-primary);">Epoch: 0 / 10000</span>
             <span id="epochPercentLabel" style="font-weight:700; color:var(--accent);">0.0%</span>
         </div>
         <div class="progress-bar-container" style="height:12px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid var(--border); overflow:hidden;">

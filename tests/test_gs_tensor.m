@@ -48,14 +48,14 @@ failures = check(failures, isequal(F0, F2(:, 1:8)), 'schema without Name default
 
 %% 2. Dataset bound metadata
 fprintf('\n[2] Dataset bound metadata\n');
-ds4 = prepare_training_dataset(allData, ri);   % default 4 targets: Abs, EF_max, EE_V, EE_S
+ds4 = prepare_training_dataset(allData, ri, FeatureSchema="v3_physics");   % 4 targets on 8D v3_physics
 tt4 = ds4.targetTransform;
 failures = check(failures, isequal(tt4.BoundKind, ["sigmoid", "softplus", "softplus", "softplus"]), ...
     'default 4-target bounds: Abs sigmoid, EF_max/EE_V/EE_S softplus');
-ds = prepare_training_dataset(allData, ri, TargetFields=["Absorptance", "EF_vol", "EF_surf"]);
+ds = prepare_training_dataset(allData, ri, FeatureSchema="v3_physics", TargetFields=["Absorptance", "EF_vol", "EF_surf"]);
 tt = ds.targetTransform;
 failures = check(failures, ds.featureSchema.Name == "v3_physics" && numel(ds.featureNames) == 8, ...
-    'default dataset schema is v3_physics (8 features)');
+    'v3_physics schema produces 8 features');
 failures = check(failures, isequal(tt.BoundKind, ["sigmoid", "softplus", "softplus"]) ...
     && tt.UpperBound(1) == 100 && all(tt.LowerBound == 0), ...
     'bounds: Abs sigmoid [0,100] (percent), EE softplus >= 0', ...
@@ -64,13 +64,13 @@ failures = check(failures, isequal(tt.BoundKind, ["sigmoid", "softplus", "softpl
 %% 3. Network builder
 fprintf('\n[3] buildSurrogateNetwork\n');
 fn8 = string(ds.featureNames);
-[net4, info4] = buildSurrogateNetwork(8, 4, struct(), FeatureNames=fn8, TargetTransform=tt4);
+[net4, info4] = buildSurrogateNetwork(8, 4, struct('architecture', "gs_tensor"), FeatureNames=fn8, TargetTransform=tt4);
 net4Names = string(arrayfun(@(L) L.Name, net4.Layers, 'UniformOutput', false));
 failures = check(failures, info4.NumLearnables == 507268 ...
     && any(net4Names == "h1_fc1") && any(net4Names == "h4_zscore"), ...
     'gs_tensor 4-head learnables (507,268) and h1..h4 layer naming', ...
     sprintf('(%d)', info4.NumLearnables));
-[net, info] = buildSurrogateNetwork(8, 3, struct(), FeatureNames=fn8, TargetTransform=tt);
+[net, info] = buildSurrogateNetwork(8, 3, struct('architecture', "gs_tensor"), FeatureNames=fn8, TargetTransform=tt);
 failures = check(failures, info.NumLearnables == 473987, 'gs_tensor 3-head learnables (v6.4 Option A)', ...
     sprintf('(%d)', info.NumLearnables));
 allowed = ["FeatureInputLayer", "SliceLayer", "FullyConnectedLayer", "LayerNormalizationLayer", ...
@@ -86,10 +86,10 @@ failures = check(failures, any(netNames == "spec_fc1") && any(netNames == "spec_
     'symmetric spec_ and geo_ parallel branch layer naming');
 
 % specFeatures ablations
-[nNoGeo, iNoGeo] = buildSurrogateNetwork(8, 3, struct('specFeatures', "no_geo_logs"), FeatureNames=fn8, TargetTransform=tt);
+[nNoGeo, iNoGeo] = buildSurrogateNetwork(8, 3, struct('architecture', "gs_tensor", 'specFeatures', "no_geo_logs"), FeatureNames=fn8, TargetTransform=tt);
 failures = check(failures, iNoGeo.NumLearnables == 473603 && any(arrayfun(@(L) string(L.Name) == "spec_slice", nNoGeo.Layers)), ...
     'specFeatures=no_geo_logs (5 inputs to spectral branch, 473,603 params)');
-[nSpecOnly, iSpecOnly] = buildSurrogateNetwork(8, 3, struct('specFeatures', "spectral_only"), FeatureNames=fn8, TargetTransform=tt);
+[nSpecOnly, iSpecOnly] = buildSurrogateNetwork(8, 3, struct('architecture', "gs_tensor", 'specFeatures', "spectral_only"), FeatureNames=fn8, TargetTransform=tt);
 failures = check(failures, iSpecOnly.NumLearnables == 473347 && any(arrayfun(@(L) string(L.Name) == "spec_slice", nSpecOnly.Layers)), ...
     'specFeatures=spectral_only (3 inputs to spectral branch, 473,347 params)');
 
@@ -110,11 +110,11 @@ failures = check(failures, min(Yt(:, 1)) >= -1e-4 && max(Yt(:, 1)) <= 100 + 1e-4
     'Abs head bounded to [0, 100]', sprintf('([%.3g, %.3g])', min(Yt(:, 1)), max(Yt(:, 1))));
 failures = check(failures, min(Yt(:, 2:3), [], 'all') >= -1e-5, ...
     'log10(1+EE) heads non-negative', sprintf('(min %.3g)', min(Yt(:, 2:3), [], 'all')));
-[~, iLite] = buildSurrogateNetwork(8, 3, struct('modelWidth', 192, 'geoWidths', [48, 96], 'headHiddenSizes', 96), ...
+[~, iLite] = buildSurrogateNetwork(8, 3, struct('architecture', "gs_tensor", 'modelWidth', 192, 'geoWidths', [48, 96], 'headHiddenSizes', 96), ...
     FeatureNames=fn8, TargetTransform=tt);
 failures = check(failures, iLite.NumLearnables == 267939, 'gs_tensor lite learnables', ...
     sprintf('(%d)', iLite.NumLearnables));
-[~, iV63] = buildSurrogateNetwork(8, 3, struct('specWidths', 256, 'geoWidths', [128, 128]), ...
+[~, iV63] = buildSurrogateNetwork(8, 3, struct('architecture', "gs_tensor", 'specWidths', 256, 'geoWidths', [128, 128]), ...
     FeatureNames=fn8, TargetTransform=tt);
 failures = check(failures, iV63.NumLearnables == 450435, 'v6.3 1-stage config reproduced (450,435 learnables)');
 [~, iTT] = buildSurrogateNetwork(9, 3, struct('architecture', "tensor_resnet"));
@@ -127,23 +127,24 @@ failures = check(failures, iLegacy.Config.architecture == "tensor_resnet", ...
 leanNames = string(arrayfun(@(L) L.Name, nLean.Layers, 'UniformOutput', false));
 failures = check(failures, iLean.NumLearnables == 398979 && ~any(leanNames == "geo_slice"), ...
     'lean_resnet (no geometry encoder)', sprintf('(%d)', iLean.NumLearnables));
-[nSH, ~] = buildSurrogateNetwork(8, 3, struct('useMultiHead', false), FeatureNames=fn8, TargetTransform=tt);
+[nSH, ~] = buildSurrogateNetwork(8, 3, struct('architecture', "gs_tensor", 'useMultiHead', false), FeatureNames=fn8, TargetTransform=tt);
 shNames = string(arrayfun(@(L) L.Name, nSH.Layers, 'UniformOutput', false));
 failures = check(failures, any(shNames == "out_split") && any(shNames == "out_ch1_bound"), ...
     'single shared head is split per channel (multi-output sliceLayer) and bounded');
-[~, iSw] = buildSurrogateNetwork(8, 3, struct('hiddenActivation', "swish"), FeatureNames=fn8, TargetTransform=tt);
+[~, iSw] = buildSurrogateNetwork(8, 3, struct('architecture', "gs_tensor", 'hiddenActivation', "swish"), FeatureNames=fn8, TargetTransform=tt);
 failures = check(failures, any(iSw.LayerTypes == "SwishLayer") && ~any(iSw.LayerTypes == "GELULayer"), ...
     'hiddenActivation = swish');
 fn9 = ["log_p", "log_r", "log_lambda", "eps1", "eps2", "p_over_lambda", "r_over_lambda", "g_norm", "h_over_lambda"];
 warnState = warning('off', 'buildSurrogateNetwork:GeometryFeatureAlias');
-[~, iAlias] = buildSurrogateNetwork(9, 3, struct(), FeatureNames=fn9, TargetTransform=tt);
+[~, iAlias] = buildSurrogateNetwork(9, 3, struct('architecture', "gs_tensor"), FeatureNames=fn9, TargetTransform=tt);
 warning(warnState);
 failures = check(failures, isequal(iAlias.GeometryFeatureIdx, [1 2 8]), 'v2 datasets alias log_g_norm -> g_norm');
 
 %% 4. Smoke training
 fprintf('\n[4] gs_tensor smoke training\n');
 m = train_surrogate_dnn(ds, MaxEpochs=3, MiniBatchSize=256, LearningRate=1e-3, Plots="none", ...
-    Verbose=false, ValidationFrequency=10, LossFunction="peak_mse");
+    Verbose=false, ValidationFrequency=10, LossFunction="peak_mse", ...
+    NetworkConfig=struct('architecture', "gs_tensor"));
 failures = check(failures, m.architecture == "gs_tensor" && m.networkInfo.BoundedHeads ...
     && m.networkInfo.NumLearnables == 473987, 'model metadata (architecture, bounded heads, learnables)');
 failures = check(failures, isPhysicsSchemaModel(m) && m.flags.FeatureSchema == "v3_physics", ...
@@ -169,7 +170,7 @@ failures = check(failures, all(isfinite(extractdata(gX)), 'all') && any(extractd
 fprintf('\n[5] Fine-tuning a pretrained gs_tensor\n');
 allData2 = localSyntheticSoA(160, 12, 7);
 allData2.Absorptance = 0.6 * allData2.Absorptance;     % different statistics
-ds2 = prepare_training_dataset(allData2, ri, TargetFields=["Absorptance", "EF_vol", "EF_surf"]);
+ds2 = prepare_training_dataset(allData2, ri, FeatureSchema="v3_physics", TargetFields=["Absorptance", "EF_vol", "EF_surf"]);
 m2 = train_surrogate_dnn(ds2, MaxEpochs=1, MiniBatchSize=256, Plots="none", Verbose=false, ...
     ValidationFrequency=10, Layers=m.net);
 spec2 = surrogateHeadSpecs(ds2.targetTransform, 3);
@@ -191,9 +192,9 @@ failures = check(failures, mT.architecture == "tensor_resnet" && any(tNames == "
 
 %% 7. UI config helper
 fprintf('\n[7] networkConfigFromUI\n');
-c0 = networkConfigFromUI(struct());
+c0 = networkConfigFromUI(struct('architecture', 'gs_tensor'));
 failures = check(failures, c0.architecture == "gs_tensor" && c0.modelWidth == 256 && c0.geoWidth == 128 ...
-    && c0.numBlocks == 2 && isequal(c0.headHiddenSizes, 128) && c0.boundedHeads, 'UI defaults (gs_tensor)');
+    && c0.numBlocks == 2 && isequal(c0.headHiddenSizes, 128) && c0.boundedHeads, 'UI gs_tensor defaults');
 c1 = networkConfigFromUI(struct('architecture', 'tensor_resnet', 'boundedHeads', false, 'modelWidth', '320'));
 failures = check(failures, c1.architecture == "tensor_resnet" && isequal(c1.headHiddenSizes, 512) ...
     && ~c1.boundedHeads && c1.modelWidth == 320, 'UI legacy defaults and string parsing');

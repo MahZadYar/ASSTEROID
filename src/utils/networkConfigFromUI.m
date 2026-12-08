@@ -3,7 +3,7 @@ function cfg = networkConfigFromUI(d)
 %   cfg = networkConfigFromUI(d) converts the training-tab JSON payload
 %   (struct d) into the NetworkConfig struct consumed by
 %   train_surrogate_dnn / buildSurrogateNetwork. Missing fields fall back
-%   to the v6.3 defaults (architecture "gs_tensor").
+%   to the v7.3 defaults (architecture "ray_tensor").
 %
 %   Shared by TrainingController and the legacy assteroid_app callback so
 %   both code paths expose identical architecture options and sizes.
@@ -14,7 +14,7 @@ if nargin < 1 || ~isstruct(d)
     d = struct();
 end
 
-arch = lower(localStr(d, "architecture", "gs_tensor"));
+arch = lower(localStr(d, "architecture", "ray_tensor"));
 isLegacy = ismember(arch, ["resnet", "tensor_resnet"]);
 if isLegacy
     headDefault = 512;

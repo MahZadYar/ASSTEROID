@@ -6,14 +6,14 @@ function [net, info] = buildSurrogateNetwork(numFeatures, numTargets, config, op
 %                                            TargetTransform=tt)
 %
 %   Architectures (config.architecture):
-%     "ray_tensor"    (v7.1) Co-Moving Dual-Frame Ray Tensor Network over the
+%     "ray_tensor"    (default, v7.3) Co-Moving Dual-Frame Ray Tensor Network over the
 %                     9D v4_ray schema: evaluates a weight-shared 11-mode
 %                     atlas encoder E_mode(u) identically on stationary Pump
 %                     u_L and warped co-moving Stokes u_R~ via 'CBT' tensor
 %                     packing, cleanly separating single-wavelength targets
 %                     (Abs, EF_max) from two-frequency bilinear overlap targets
 %                     (EE_V, EE_S) with exact boundary reduction at lambda_L.
-%     "gs_tensor"     (default, v6.4) Geometry-Spectrum Factorized Tensor
+%     "gs_tensor"     (v6.4) Geometry-Spectrum Factorized Tensor
 %                     Network: a lambda-blind Geometry Stem G(P, r)
 %                     (sliceLayer -> 2-stage MLP, 3 -> 64 -> 128)
 %                     multiplicatively gates a Geo-Spectral Trunk residual
@@ -786,7 +786,7 @@ function config = localResolveConfig(configIn, numTargets)
 legacyOnly = ["tensorRank", "fc1a", "fc1b", "proj1", "fc2a", "fc2b"];
 
 config = struct();
-config.architecture = "gs_tensor";     % "gs_tensor" (default) | "lean_resnet" | "tensor_resnet" | "resnet"
+config.architecture = "ray_tensor";    % "ray_tensor" (default) | "gs_tensor" | "lean_resnet" | "tensor_resnet" | "resnet"
 config.normalization = "layer";        % "layer" (default) | "batch" (legacy)
 config.useMultiHead = true;
 config.headHiddenSizes = [];           % [] -> 128 (gs_tensor/lean_resnet) or 512 (legacy)

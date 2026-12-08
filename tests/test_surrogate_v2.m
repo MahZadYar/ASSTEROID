@@ -15,9 +15,9 @@
 %   8. Multi-tier evaluation metrics report.
 %   9. Legacy tensor_resnet + peak-weighted MSE (backward compatibility).
 %
-% Since v6.3 the default dataset schema is v3_physics and the default
-% architecture is gs_tensor, so checks 4-7 exercise the new defaults on the
-% benchmark data (see tests/test_gs_tensor.m for architecture-level checks).
+% Since v7.3 the default dataset schema is v4_ray and the default
+% architecture is ray_tensor, so checks 4-7 exercise the new defaults on the
+% benchmark data (see tests/test_ray_tensor.m and tests/test_gs_tensor.m).
 %
 % Run from the Codebase folder after setup_project:
 %   matlab -batch "addpath(pwd); setup_project; run('tests/test_surrogate_v2.m')"
@@ -129,8 +129,8 @@ fprintf('\n[4] v2 smoke training and persistence\n');
 m2 = train_sers_dnn(ds, MaxEpochs=2, MiniBatchSize=1024, Plots="none", Verbose=false, ...
     ValidationFrequency=50);
 failures = check(failures, isPhysicsSchemaModel(m2), 'trained model carries physics schema');
-failures = check(failures, isfield(m2, 'architecture') && m2.architecture == "gs_tensor", ...
-    'default architecture is gs_tensor');
+failures = check(failures, isfield(m2, 'architecture') && m2.architecture == "ray_tensor", ...
+    'default architecture is ray_tensor');
 lt = arrayfun(@(L) string(class(L)), m2.net.Layers);
 failures = check(failures, ~any(contains(lt, 'BatchNormalization')) && any(contains(lt, 'LayerNormalization')), ...
     'LayerNorm, no BatchNorm');
