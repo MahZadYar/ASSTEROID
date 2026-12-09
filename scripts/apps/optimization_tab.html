@@ -627,6 +627,7 @@ function collectConfig() {
         metric: val("metric"),
         metricVariant: val("metricVariant"),
         logScale: chk("logColorScale"),
+        analyteWeightThreshold: chk("optPruneAnalyteWl") ? num("optAnalyteWeightThreshold") : 0,
         numStartPoints: num("numStartPoints"),
         multiStartUseParallel: chk("multiStartUseParallel"),
         multiStartDisplay: val("multiStartDisplay"),
@@ -1962,6 +1963,16 @@ function toggleAllDbOptima(masterCb) {
                             <div class="toggle-row" style="margin-top:6px;">
                                 <input type="checkbox" id="logColorScale" checked onchange="onLogScaleChange()">
                                 <label for="logColorScale" title="Applies log10 transform to heatmap, watershed basin detection, and continuous optimization; reported table and DB values remain in original linear scale.">Log scale (log₁₀ — heatmap, basins &amp; optimizer)</label>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap;">
+                                <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;color:var(--text-primary);">
+                                    <input type="checkbox" id="optPruneAnalyteWl" checked>
+                                    Prune zero-weight analyte λ
+                                </label>
+                                <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--text-secondary);">
+                                    Rel. threshold:
+                                    <input type="number" id="optAnalyteWeightThreshold" value="0.0001" step="0.0001" min="0" max="0.1" style="width:76px;padding:2px 4px;font-size:10px;">
+                                </label>
                             </div>
                         </div>
                     </div>

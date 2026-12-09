@@ -301,10 +301,12 @@ if ~isempty(featureSuffix)
             wCol = aw;
             % Prune zero / negligible-weight wavelengths for sparse analyte fingerprints
             % (cuts DNN batch size 3x-15x with <1e-5 relative error).
-            activeMask = wCol > 1e-5 * max(wCol);
-            if any(activeMask) && ~all(activeMask)
-                featureSuffix = featureSuffix(activeMask, :);
-                wCol = wCol(activeMask);
+            if opts.AnalyteWeightThreshold > 0
+                activeMask = wCol > opts.AnalyteWeightThreshold * max(wCol);
+                if any(activeMask) && ~all(activeMask)
+                    featureSuffix = featureSuffix(activeMask, :);
+                    wCol = wCol(activeMask);
+                end
             end
         end
     end
@@ -691,6 +693,7 @@ parser.addParameter('CaptureAllLocalRuns', false, @(b)islogical(b) || isnumeric(
 parser.addParameter('ShowIterationPaths', false, @(b)islogical(b) || isnumeric(b));
 parser.addParameter('Reporter', [], @(r) isempty(r) || isobject(r) || isstruct(r));
 parser.addParameter('AnalyteWeights', [], @(w) isempty(w) || (isnumeric(w) && isvector(w)));
+parser.addParameter('AnalyteWeightThreshold', 1e-5, @(x) isnumeric(x) && isscalar(x) && x >= 0);
 parser.addParameter('LogScale', false, @(b)islogical(b) || isnumeric(b));
 parser.parse(varargin{:});
 opts = parser.Results;

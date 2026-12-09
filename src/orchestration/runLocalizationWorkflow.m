@@ -692,6 +692,9 @@ function [maximaResults, msSolutions, msOutput] = runGlobalMultiStart( ...
     if isfield(cfg, "logScale") && logical(cfg.logScale)
         args = [args, {'LogScale', true}];
     end
+    if isfield(cfg, "analyteWeightThreshold") && isfinite(cfg.analyteWeightThreshold)
+        args = [args, {'AnalyteWeightThreshold', double(cfg.analyteWeightThreshold)}];
+    end
 
     [maximaResults, msSolutions, msOutput] = find_local_maxima( ...
         model, ri, lambdaSamples, args{:}, 'Reporter', reporter);
@@ -753,6 +756,9 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runLocalM
     end
     if isfield(cfg, "logScale") && logical(cfg.logScale)
         extraArgs = [extraArgs, {'LogScale', true}];
+    end
+    if isfield(cfg, "analyteWeightThreshold") && isfinite(cfg.analyteWeightThreshold)
+        extraArgs = [extraArgs, {'AnalyteWeightThreshold', double(cfg.analyteWeightThreshold)}];
     end
 
     maxRetryCount = max(1, round(cfg.basinRetryCount));
@@ -1330,6 +1336,9 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
     useLogScale = isfield(cfg, "logScale") && logical(cfg.logScale);
     if useLogScale
         extraArgs = [extraArgs, {'LogScale', true}];
+    end
+    if isfield(cfg, "analyteWeightThreshold") && isfinite(cfg.analyteWeightThreshold)
+        extraArgs = [extraArgs, {'AnalyteWeightThreshold', double(cfg.analyteWeightThreshold)}];
     end
 
     isDimBasin = isfield(basinMap, "coordFrame") && string(basinMap.coordFrame) == "dimensionless" ...

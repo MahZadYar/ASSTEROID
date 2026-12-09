@@ -66,6 +66,7 @@ function cfg = localizeMaximaConfig(options)
         options.KeepRejectedSeeds (1,1) logical = true
         options.AllowGridEdgeOptima (1,1) logical = true
         options.AllowBasinBorderOptima (1,1) logical = false
+        options.AnalyteWeightThreshold (1,1) double {mustBeNonnegative} = 1e-4
         options.BorderRejectFraction (1,1) double {mustBeNonnegative} = 0.02
         options.MetricVariant (1,1) string {mustBeValidMetricVariantOpt(options.MetricVariant)} = "avg"
         options.UseWatershedBasins (1,1) logical = true
@@ -198,6 +199,7 @@ function cfg = localizeMaximaConfig(options)
     cfg.keepRejectedSeeds = options.KeepRejectedSeeds;
     cfg.allowGridEdgeOptima = options.AllowGridEdgeOptima;
     cfg.allowBasinBorderOptima = options.AllowBasinBorderOptima;
+    cfg.analyteWeightThreshold = options.AnalyteWeightThreshold;
     cfg.borderRejectFraction = options.BorderRejectFraction;
     cfg.metricVariant = options.MetricVariant;
 
