@@ -1738,11 +1738,11 @@ function toggleAllDbOptima(masterCb) {
                                 <label>Inference Mode</label>
                                 <div style="display:flex; flex-direction:column; gap:6px; padding:4px 0;">
                                     <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:11px;">
-                                        <input type="radio" name="dataSourceGroup" value="predictions" onchange="toggleDataSource()">
+                                        <input type="radio" name="dataSourceGroup" value="predictions" checked onchange="toggleDataSource()">
                                         <span style="font-weight:600; color:var(--text-primary);">Pre-computed Predictions (<code style="color:var(--accent);">db.Pred</code>)</span>
                                     </label>
                                     <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:11px;">
-                                        <input type="radio" name="dataSourceGroup" value="model" checked onchange="toggleDataSource()">
+                                        <input type="radio" name="dataSourceGroup" value="model" onchange="toggleDataSource()">
                                         <span>Trained Model (DNN — fresh evaluation)</span>
                                     </label>
                                     <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:11px;">
@@ -1895,7 +1895,7 @@ function toggleAllDbOptima(masterCb) {
                                 </div>
                                 <div class="field">
                                     <label>Stokes Max (cm⁻¹)</label>
-                                    <input type="number" id="stokesShiftMax" value="4200" step="10" onchange="syncStokesMax(this.value)" disabled>
+                                    <input type="number" id="stokesShiftMax" value="4500" step="10" onchange="syncStokesMax(this.value)" disabled>
                                 </div>
                             </div>
                             <div class="field-row" style="margin-top:2px;">
@@ -1906,7 +1906,7 @@ function toggleAllDbOptima(masterCb) {
                             </div>
                             <div class="field">
                                 <label>Stokes Resolution (cm⁻¹)</label>
-                                <input type="number" id="stokesShiftResolution" value="5" step="1" min="0.5" onchange="syncSpectralRes(this.value)">
+                                <input type="number" id="stokesShiftResolution" value="1" step="1" min="0.5" onchange="syncSpectralRes(this.value)">
                             </div>
                             <div class="field-row" style="margin-top:4px;">
                                 <div class="field" style="display:flex;align-items:center;gap:6px;">
@@ -1922,7 +1922,7 @@ function toggleAllDbOptima(masterCb) {
                                     </div>
                                     <div class="field">
                                         <label>Metrics Max (cm⁻¹)</label>
-                                        <input type="number" id="metricsShiftMax" value="4200" step="10" disabled>
+                                        <input type="number" id="metricsShiftMax" value="4500" step="10" disabled>
                                     </div>
                                 </div>
                             </div>
@@ -2069,13 +2069,13 @@ function toggleAllDbOptima(masterCb) {
                             <div class="field-row">
                                 <div class="field">
                                     <label>Spectral Resolution (cm⁻¹)</label>
-                                    <input type="number" id="fineTuneSpectralResolution" value="5" step="1" min="0.5" onchange="syncSpectralRes(this.value)">
+                                    <input type="number" id="fineTuneSpectralResolution" value="1" step="1" min="0.5" onchange="syncSpectralRes(this.value)">
                                 </div>
                                 <div class="field">
                                     <label>Stokes Window (cm⁻¹)</label>
                                     <div style="display:flex;gap:4px;">
                                         <input type="number" id="fineTuneStokesMin" value="100" step="10" style="width:50%;" title="Stokes Min (cm⁻¹)" onchange="syncStokesMin(this.value)" disabled>
-                                        <input type="number" id="fineTuneStokesMax" value="4200" step="10" style="width:50%;" title="Stokes Max (cm⁻¹)" onchange="syncStokesMax(this.value)" disabled>
+                                        <input type="number" id="fineTuneStokesMax" value="4500" step="10" style="width:50%;" title="Stokes Max (cm⁻¹)" onchange="syncStokesMax(this.value)" disabled>
                                     </div>
                                 </div>
                             </div>

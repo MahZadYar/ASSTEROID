@@ -1464,6 +1464,40 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
                 starts = localFarthestPointStarts([pSeed, rSeed], [pIn(core), rIn(core)], ...
                     nStarts, [dpCell, drCell]);
             end
+
+            % Append high-gradient seeds from within the basin when enabled
+            useGradSeeds = isfield(cfg, "useGradientSeedInit") && logical(cfg.useGradientSeedInit);
+            if useGradSeeds && size(vals, 1) >= 2 && size(vals, 2) >= 2
+                gCount = 0;
+                if isfield(cfg, "gradientSeedCount") && isfinite(cfg.gradientSeedCount)
+                    gCount = round(double(cfg.gradientSeedCount));
+                end
+                if gCount <= 0
+                    gCount = max(2, ceil(0.2 * nStarts));
+                end
+                [gx, gy] = gradient(vals);
+                gMag = hypot(gx, gy);
+                gIn = gMag(terr);
+                gIn(~isfinite(gIn)) = -Inf;
+                [~, gOrd] = sort(gIn, "descend");
+                nTake = min(gCount, nnz(isfinite(gIn) & gIn > -Inf));
+                if nTake > 0
+                    if isDimBasin
+                        gU = pIn(gOrd(1:nTake));
+                        gPhi = rIn(gOrd(1:nTake));
+                        gP = gU(:) * lamUm_b;
+                        gR = 0.5 * gPhi(:) .* gP;
+                        gPts = [gP, gR];
+                    else
+                        gPts = [pIn(gOrd(1:nTake)), rIn(gOrd(1:nTake))];
+                    end
+                    for gi = 1:size(gPts, 1)
+                        if ~any(hypot(starts(:, 1) - gPts(gi, 1), starts(:, 2) - gPts(gi, 2)) < 1e-6)
+                            starts(end + 1, :) = gPts(gi, :); %#ok<AGROW>
+                        end
+                    end
+                end
+            end
             boxStr = "basin";
         else
             pad = cfg.tuningRadius;
