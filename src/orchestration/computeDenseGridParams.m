@@ -48,6 +48,11 @@ function gridParams = computeDenseGridParams(options)
         options.Resolution (1,1) double {mustBePositive} = 0.75
         options.StokesShiftResolution (1,1) double {mustBePositive} = 2
         options.OutputUnit (1,1) string {mustBeMember(options.OutputUnit, ["nm", "um"])} = "um"
+        options.CoordFrame (1,1) string {mustBeMember(options.CoordFrame, ["PR", "dimensionless"])} = "PR"
+        options.PLamLimits (1,2) double {mustBePositive} = [0.70, 1.78]
+        options.DPLimits (1,2) double {mustBePositive} = [0.19, 0.98]
+        options.NumPLam (1,1) double {mustBePositive, mustBeInteger} = 240
+        options.NumDP (1,1) double {mustBePositive, mustBeInteger} = 180
     end
 
     lambdaLaser = options.LambdaLaser;
@@ -83,16 +88,6 @@ function gridParams = computeDenseGridParams(options)
         lambdaSamples_nm = lambdaLaser;
     end
 
-    % Period samples
-    pRange = pLimits(2) - pLimits(1);
-    numPSamples = round(pRange / res) + 1;
-    pSamples_nm = linspace(pLimits(1), pLimits(2), numPSamples);
-
-    % Radius samples
-    rRange = rLimits(2) - rLimits(1);
-    numRSamples = round(rRange / res) + 1;
-    rSamples_nm = linspace(rLimits(1), rLimits(2), numRSamples);
-
     % Apply unit conversion
     switch options.OutputUnit
         case "um"
@@ -102,6 +97,64 @@ function gridParams = computeDenseGridParams(options)
     end
 
     gridParams = struct();
+    gridParams.coordFrame = options.CoordFrame;
+
+    if options.CoordFrame == "dimensionless"
+        pLamLimits = sort(options.PLamLimits);
+        dpLimits = sort(options.DPLimits);
+        if pLamLimits(1) >= pLamLimits(2)
+            error("computeDenseGridParams:InvalidPLamLimits", ...
+                "P/lambda_L max (%.4g) must exceed min (%.4g).", pLamLimits(2), pLamLimits(1));
+        end
+        if dpLimits(1) >= dpLimits(2) || dpLimits(2) >= 1
+            error("computeDenseGridParams:InvalidDPLimits", ...
+                "D/P bounds [%.4g, %.4g] must satisfy 0 < min < max < 1.", dpLimits(1), dpLimits(2));
+        end
+        if options.NumPLam < 2 || options.NumDP < 2
+            error("computeDenseGridParams:InvalidDimCounts", ...
+                "NumPLam and NumDP must each be at least 2.");
+        end
+
+        pLamSamples = linspace(pLamLimits(1), pLamLimits(2), options.NumPLam);
+        dpSamples = linspace(dpLimits(1), dpLimits(2), options.NumDP);
+        [Ug, Fg] = meshgrid(pLamSamples, dpSamples);
+        pList_nm = Ug(:) * lambdaLaser;
+        rList_nm = 0.5 * Fg(:) .* pList_nm;
+
+        pSamples_nm = pLamSamples * lambdaLaser;
+        rSamples_nm = linspace(min(rList_nm), max(rList_nm), options.NumDP);
+        pLimits = [min(pList_nm), max(pList_nm)];
+        rLimits = [min(rList_nm), max(rList_nm)];
+
+        gridParams.pLamSamples = pLamSamples;
+        gridParams.dpSamples = dpSamples;
+        gridParams.pLamLimits = pLamLimits;
+        gridParams.dpLimits = dpLimits;
+        gridParams.numPLam = options.NumPLam;
+        gridParams.numDP = options.NumDP;
+        gridParams.pList = pList_nm(:)' * scaleFactor;
+        gridParams.rList = rList_nm(:)' * scaleFactor;
+    else
+        % Period samples
+        pRange = pLimits(2) - pLimits(1);
+        numPSamples = round(pRange / res) + 1;
+        pSamples_nm = linspace(pLimits(1), pLimits(2), numPSamples);
+
+        % Radius samples
+        rRange = rLimits(2) - rLimits(1);
+        numRSamples = round(rRange / res) + 1;
+        rSamples_nm = linspace(rLimits(1), rLimits(2), numRSamples);
+
+        gridParams.pLamSamples = [];
+        gridParams.dpSamples = [];
+        gridParams.pLamLimits = [];
+        gridParams.dpLimits = [];
+        gridParams.numPLam = 0;
+        gridParams.numDP = 0;
+        gridParams.pList = [];
+        gridParams.rList = [];
+    end
+
     gridParams.pSamples = pSamples_nm * scaleFactor;
     gridParams.rSamples = rSamples_nm * scaleFactor;
     gridParams.lambdaSamples = lambdaSamples_nm * scaleFactor;

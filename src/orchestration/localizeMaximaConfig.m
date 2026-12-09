@@ -25,6 +25,11 @@ function cfg = localizeMaximaConfig(options)
         options.StokesShiftLimits (1,2) double = [0, 0]
         options.Resolution (1,1) double {mustBePositive} = 0.7
         options.StokesShiftResolution (1,1) double {mustBePositive} = 1
+        options.CoordFrame (1,1) string {mustBeMember(options.CoordFrame, ["PR", "dimensionless"])} = "PR"
+        options.PLamLimits (1,2) double {mustBePositive} = [0.70, 1.78]
+        options.DPLimits (1,2) double {mustBePositive} = [0.19, 0.98]
+        options.NumPLam (1,1) double {mustBePositive, mustBeInteger} = 240
+        options.NumDP (1,1) double {mustBePositive, mustBeInteger} = 180
         options.LinkMetricsToGrid (1,1) logical = true
         options.MetricsShiftLimits (1,2) double = [100, 4200]
         options.MetricsToLocate (1,:) string = ["Absorptance", "EF_vol", "EF_surf"]
@@ -96,7 +101,12 @@ function cfg = localizeMaximaConfig(options)
         StokesShiftLimits=options.StokesShiftLimits, ...
         Resolution=options.Resolution, ...
         StokesShiftResolution=options.StokesShiftResolution, ...
-        OutputUnit="um");
+        OutputUnit="um", ...
+        CoordFrame=options.CoordFrame, ...
+        PLamLimits=options.PLamLimits, ...
+        DPLimits=options.DPLimits, ...
+        NumPLam=options.NumPLam, ...
+        NumDP=options.NumDP);
 
     %% Build config struct
     cfg = struct();
@@ -118,10 +128,19 @@ function cfg = localizeMaximaConfig(options)
     cfg.analyteLibrary = options.AnalyteLibrary;
 
     % Grid (pre-computed, in µm for model consumption)
+    cfg.coordFrame = gridParams.coordFrame;
     cfg.gridParams = gridParams;
     cfg.lambdaLaser = options.LambdaLaser;
-    cfg.pLimits = options.PLimits;
-    cfg.rLimits = options.RLimits;
+    cfg.pLimits = gridParams.pLimits;
+    cfg.rLimits = gridParams.rLimits;
+    cfg.pLamLimits = options.PLamLimits;
+    cfg.dpLimits = options.DPLimits;
+    cfg.numPLam = options.NumPLam;
+    cfg.numDP = options.NumDP;
+    cfg.pList = gridParams.pList;
+    cfg.rList = gridParams.rList;
+    cfg.pLamSamples = gridParams.pLamSamples;
+    cfg.dpSamples = gridParams.dpSamples;
     cfg.stokesShiftLimits = options.StokesShiftLimits;
     cfg.resolution = options.Resolution;
     cfg.stokesShiftResolution = options.StokesShiftResolution;

@@ -26,20 +26,36 @@ function basinIds = assignSeedsToBasins(basinMap, P_nm, R_nm)
         return;
     end
 
-    pAxis = double(basinMap.pAxis_nm(:));
-    rAxis = double(basinMap.rAxis_nm(:));
     labels = basinMap.labels;
+    isDim = isfield(basinMap, "coordFrame") && string(basinMap.coordFrame) == "dimensionless" ...
+        && isfield(basinMap, "uAxis") && isfield(basinMap, "phiAxis");
 
-    pTol = localHalfStep(pAxis);
-    rTol = localHalfStep(rAxis);
+    if isDim
+        lamL = 785;
+        if isfield(basinMap, "lambdaLaser") && isfinite(basinMap.lambdaLaser) && basinMap.lambdaLaser > 0
+            lamL = double(basinMap.lambdaLaser);
+        end
+        xAxis = double(basinMap.uAxis(:));
+        yAxis = double(basinMap.phiAxis(:));
+        xQuery = P_nm ./ lamL;
+        yQuery = 2 .* R_nm ./ P_nm;
+    else
+        xAxis = double(basinMap.pAxis_nm(:));
+        yAxis = double(basinMap.rAxis_nm(:));
+        xQuery = P_nm;
+        yQuery = R_nm;
+    end
+
+    xTol = localHalfStep(xAxis);
+    yTol = localHalfStep(yAxis);
 
     for i = 1:numel(P_nm)
-        if ~isfinite(P_nm(i)) || ~isfinite(R_nm(i))
+        if ~isfinite(xQuery(i)) || ~isfinite(yQuery(i)) || (isDim && P_nm(i) <= 0)
             continue;
         end
-        [dp, ip] = min(abs(pAxis - P_nm(i)));
-        [dr, ir] = min(abs(rAxis - R_nm(i)));
-        if dp > pTol || dr > rTol
+        [dx, ip] = min(abs(xAxis - xQuery(i)));
+        [dy, ir] = min(abs(yAxis - yQuery(i)));
+        if dx > xTol || dy > yTol
             continue;
         end
         basinIds(i) = double(labels(ir, ip));

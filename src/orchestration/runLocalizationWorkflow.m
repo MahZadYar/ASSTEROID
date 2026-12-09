@@ -181,7 +181,11 @@ function results = runLocalizationWorkflow(cfg, reporter)
         if parsedVar.variantKind == "analyte" && ~isempty(fieldnames(analyteSpec))
             interpPredArgs = [interpPredArgs, {"AnalyteSpectrum", analyteSpec}];
         end
-        allData = predictor.predictGrid(gp.pSamples, gp.rSamples, gp.lambdaSamples, interpPredArgs{:});
+        if isfield(gp, "coordFrame") && string(gp.coordFrame) == "dimensionless"
+            allData = predictor.predictGrid(gp.pList, gp.rList, gp.lambdaSamples, interpPredArgs{:}, "PairedCoords", true);
+        else
+            allData = predictor.predictGrid(gp.pSamples, gp.rSamples, gp.lambdaSamples, interpPredArgs{:});
+        end
         reporter.complete("GeneratePredictions", sprintf( ...
             "Interpolated %d geometries × %d wavelengths.", ...
             size(allData.lambda, 1), size(allData.lambda, 2)));
@@ -212,11 +216,21 @@ function results = runLocalizationWorkflow(cfg, reporter)
         end
     else
         % Model mode: use existing loadOrGeneratePredictions
+        if isfield(gp, "coordFrame") && string(gp.coordFrame) == "dimensionless"
+            pPredArg = gp.pList;
+            rPredArg = gp.rList;
+            pairedPredFlag = true;
+        else
+            pPredArg = gp.pSamples;
+            rPredArg = gp.rSamples;
+            pairedPredFlag = false;
+        end
         modelPredArgs = { ...
             "Recompute", cfg.recomputePredictions, ...
             "PredictionFile", cfg.predictionFile, ...
             "Model", model, "Ri", ri, ...
-            "PSamples", gp.pSamples, "RSamples", gp.rSamples, ...
+            "PSamples", pPredArg, "RSamples", rPredArg, ...
+            "PairedCoords", pairedPredFlag, ...
             "LambdaSamples", gp.lambdaSamples, ...
             "LambdaLaser", cfg.lambdaLaser, ...
             "StokesShiftLimits", cfg.stokesShiftLimits, ...
@@ -375,6 +389,11 @@ function results = runLocalizationWorkflow(cfg, reporter)
         reporter.start("Metric_" + primaryMetric, ...
             sprintf("Processing metric %d/%d: %s", metricIdx, numMetrics, primaryMetric));
 
+        coordFrame = string(getConfigField(cfg, "coordFrame", "PR"));
+        if coordFrame ~= "dimensionless"
+            coordFrame = "PR";
+        end
+
         % Convert SoA to grid for gradient analysis
         % (skipped when grid generation was bypassed — initialCandidates used directly)
         if skipGrid && hasCandidates
@@ -383,12 +402,18 @@ function results = runLocalizationWorkflow(cfg, reporter)
             rSamplesLocal = rSamples;
         else
             [avgMetricMap, pGridVis, rGridVis, ~] = reshapeSoAToVolume( ...
-                allData, candidateField, 'UnitConversion', 'none');
+                allData, candidateField, 'UnitConversion', 'none', ...
+                'CoordFrame', char(coordFrame), 'LaserWavelength', cfg.lambdaLaser);
             avgMetricGrid = double(avgMetricMap);
 
-            % Convert grids to µm for MultiStart
-            pSamplesLocal = double(pGridVis(:)') * 1e-3;
-            rSamplesLocal = double(rGridVis(:)') * 1e-3;
+            if coordFrame == "dimensionless"
+                pSamplesLocal = double(pGridVis(:)');
+                rSamplesLocal = double(rGridVis(:)');
+            else
+                % Convert grids to µm for MultiStart
+                pSamplesLocal = double(pGridVis(:)') * 1e-3;
+                rSamplesLocal = double(rGridVis(:)') * 1e-3;
+            end
         end
 
         if ~isempty(avgMetricGrid) && ~any(isfinite(avgMetricGrid), 'all')
@@ -424,8 +449,14 @@ function results = runLocalizationWorkflow(cfg, reporter)
              % Fill GridValue if missing (needed for sorting logic downstream)
             if ~ismember("GridValue", candidateTable.Properties.VariableNames)
                 if ~isempty(avgMetricGrid)
-                    candidateTable.GridValue = interp2(pSamplesLocal, rSamplesLocal, avgMetricGrid, ...
-                        candidateTable.P_um, candidateTable.R_um, "nearest", NaN);
+                    if coordFrame == "dimensionless"
+                        lamUm_q = cfg.lambdaLaser * 1e-3;
+                        candidateTable.GridValue = interp2(pSamplesLocal, rSamplesLocal, avgMetricGrid, ...
+                            candidateTable.P_um ./ lamUm_q, 2 .* candidateTable.R_um ./ candidateTable.P_um, "nearest", NaN);
+                    else
+                        candidateTable.GridValue = interp2(pSamplesLocal, rSamplesLocal, avgMetricGrid, ...
+                            candidateTable.P_um, candidateTable.R_um, "nearest", NaN);
+                    end
                 else
                     candidateTable.GridValue = NaN(height(candidateTable), 1);
                 end
@@ -449,10 +480,16 @@ function results = runLocalizationWorkflow(cfg, reporter)
                     pBasin = pSamplesLocal;
                     rBasin = rSamplesLocal;
                     if isempty(basinGrid) && isfield(allData, candidateField) && numel(allData.period) > 4
-                        [bMap, pGB, rGB, ~] = reshapeSoAToVolume(allData, candidateField, 'UnitConversion', 'none');
+                        [bMap, pGB, rGB, ~] = reshapeSoAToVolume(allData, candidateField, 'UnitConversion', 'none', ...
+                            'CoordFrame', char(coordFrame), 'LaserWavelength', cfg.lambdaLaser);
                         basinGrid = double(bMap);
-                        pBasin = double(pGB(:)') * 1e-3;
-                        rBasin = double(rGB(:)') * 1e-3;
+                        if coordFrame == "dimensionless"
+                            pBasin = double(pGB(:)');
+                            rBasin = double(rGB(:)');
+                        else
+                            pBasin = double(pGB(:)') * 1e-3;
+                            rBasin = double(rGB(:)') * 1e-3;
+                        end
                     end
                     if ~isempty(basinGrid)
                         basinGrid = localMaskToLimits(basinGrid, pBasin, rBasin, cfg);
@@ -462,7 +499,8 @@ function results = runLocalizationWorkflow(cfg, reporter)
                         end
                         [~, basinMap] = detect_watershed_basins(basinGrid, pBasin, rBasin, ...
                             Sensitivity=basinSens, RatioLimit=wsRatio, ...
-                            MinArea=basinMinArea, Connectivity=basinConn, LogScale=useLogScale);
+                            MinArea=basinMinArea, Connectivity=basinConn, LogScale=useLogScale, ...
+                            CoordFrame=coordFrame, LambdaLaser=cfg.lambdaLaser);
                         scaleTag = "linear";
                         if useLogScale, scaleTag = "log10"; end
                         reporter.info(sprintf("  Rebuilt basin map from grid (%d basins, sensitivity %.2f %%, minArea=%d, conn=%d, scale=%s).", ...
@@ -483,7 +521,8 @@ function results = runLocalizationWorkflow(cfg, reporter)
                 pSamplesLocal, rSamplesLocal, ...
                 Sensitivity=basinSens, RatioLimit=wsRatio, ...
                 MinArea=basinMinArea, MaxBasins=cfg.numLocalMaxima, ...
-                Connectivity=basinConn, LogScale=useLogScale);
+                Connectivity=basinConn, LogScale=useLogScale, ...
+                CoordFrame=coordFrame, LambdaLaser=cfg.lambdaLaser);
             basePeakMask = [];
             gradMagnitude = [];
             laplacianField = [];
@@ -548,7 +587,8 @@ function results = runLocalizationWorkflow(cfg, reporter)
         elseif useBasins && ~isempty(basinMap)
             if isempty(avgMetricGrid) && isfield(allData, candidateField) && numel(allData.period) > 4
                 try
-                    [bMap, ~, ~, ~] = reshapeSoAToVolume(allData, candidateField, 'UnitConversion', 'none');
+                    [bMap, ~, ~, ~] = reshapeSoAToVolume(allData, candidateField, 'UnitConversion', 'none', ...
+                        'CoordFrame', char(coordFrame), 'LaserWavelength', cfg.lambdaLaser);
                     if isequal(size(bMap), size(basinMap.labels))
                         avgMetricGrid = double(bMap);
                     end
@@ -1283,8 +1323,21 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
         extraArgs = [extraArgs, {'LogScale', true}];
     end
 
-    pAx = double(basinMap.pAxis(:)');      % µm
-    rAx = double(basinMap.rAxis(:)');
+    isDimBasin = isfield(basinMap, "coordFrame") && string(basinMap.coordFrame) == "dimensionless" ...
+        && isfield(basinMap, "uAxis") && isfield(basinMap, "phiAxis");
+    if isDimBasin
+        lamNm_b = cfg.lambdaLaser;
+        if isfield(basinMap, "lambdaLaser") && isfinite(basinMap.lambdaLaser) && basinMap.lambdaLaser > 0
+            lamNm_b = double(basinMap.lambdaLaser);
+        end
+        lamUm_b = lamNm_b * 1e-3;
+        pAx = double(basinMap.uAxis(:)');     % P/lambda_L
+        rAx = double(basinMap.phiAxis(:)');   % D/P
+    else
+        lamUm_b = cfg.lambdaLaser * 1e-3;
+        pAx = double(basinMap.pAxis(:)');     % µm
+        rAx = double(basinMap.rAxis(:)');
+    end
     labels = double(basinMap.labels);
     if nargin >= 16 && ~isempty(avgMetricGrid) && isequal(size(avgMetricGrid), size(labels))
         vals = double(avgMetricGrid);
@@ -1337,11 +1390,26 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
         bid = seedIds(seedIdx);
 
         %% Start set and bounds
+        ratioLoBox = ratioLowerVal;
+        ratioHiBox = ratioUpperVal;
         if bid > 0
             terr = labels == bid;
             pIn = pMesh(terr);  rIn = rMesh(terr);  vIn = vals(terr);
-            pBox = [max(pBounds(1), min(pIn) - 2*dpCell), min(pBounds(2), max(pIn) + 2*dpCell)];
-            rBox = [max(rBounds(1), min(rIn) - 2*drCell), min(rBounds(2), max(rIn) + 2*drCell)];
+            if isDimBasin
+                uBox = [max(min(pAx), min(pIn) - 2*dpCell), min(max(pAx), max(pIn) + 2*dpCell)];
+                phiBox = [max(min(rAx), min(rIn) - 2*drCell), min(max(rAx), max(rIn) + 2*drCell)];
+                pBox = [max(pBounds(1), uBox(1) * lamUm_b), min(pBounds(2), uBox(2) * lamUm_b)];
+                ratioLoCand = max(ratioLowerVal, 0.5 * phiBox(1));
+                ratioHiCand = min(ratioUpperVal, 0.5 * phiBox(2));
+                if ratioHiCand > ratioLoCand
+                    ratioLoBox = ratioLoCand;
+                    ratioHiBox = ratioHiCand;
+                end
+                rBox = [max(rBounds(1), ratioLoBox * pBox(1)), min(rBounds(2), ratioHiBox * pBox(2))];
+            else
+                pBox = [max(pBounds(1), min(pIn) - 2*dpCell), min(pBounds(2), max(pIn) + 2*dpCell)];
+                rBox = [max(rBounds(1), min(rIn) - 2*drCell), min(rBounds(2), max(rIn) + 2*drCell)];
+            end
             vWork = vIn;
             if useLogScale
                 posMask = isfinite(vIn) & vIn > 0;
@@ -1371,8 +1439,16 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
                 core = false(size(vIn));
                 core(sortIdx(1:min(numel(sortIdx), max(nStarts, 1)))) = true;
             end
-            starts = localFarthestPointStarts([pSeed, rSeed], [pIn(core), rIn(core)], ...
-                nStarts, [dpCell, drCell]);
+            if isDimBasin
+                startsDim = localFarthestPointStarts([pSeed / lamUm_b, 2 * rSeed / pSeed], ...
+                    [pIn(core), rIn(core)], nStarts, [dpCell, drCell]);
+                startsP = startsDim(:, 1) * lamUm_b;
+                startsR = 0.5 * startsDim(:, 2) .* startsP;
+                starts = [startsP, startsR];
+            else
+                starts = localFarthestPointStarts([pSeed, rSeed], [pIn(core), rIn(core)], ...
+                    nStarts, [dpCell, drCell]);
+            end
             boxStr = "basin";
         else
             pad = cfg.tuningRadius;
@@ -1399,7 +1475,7 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
                 'StartPointsOnly', true, ...
                 'NumMaxima', size(starts, 1), ...
                 'PBounds', pBox, 'RBounds', rBox, ...
-                'RatioLower', ratioLowerVal, 'RatioUpper', ratioUpperVal, ...
+                'RatioLower', ratioLoBox, 'RatioUpper', ratioHiBox, ...
                 'FunctionTolerance', cfg.functionTolerance, ...
                 'StepTolerance', cfg.stepTolerance, ...
                 'OptimalityTolerance', cfg.optimalityTolerance, ...
@@ -1440,7 +1516,7 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
                 if isfield(sols(k).Output, 'constrviolation'), runCv(k) = sols(k).Output.constrviolation; end
             end
             if bid > 0
-                acceptedRun(k) = localInBasin(labels, pAx, rAx, endPts(k, :), bid);
+                acceptedRun(k) = localInBasin(labels, pAx, rAx, endPts(k, :), bid, isDimBasin, lamUm_b);
             else
                 acceptedRun(k) = all(isfinite(endPts(k, :)));
             end
@@ -1449,7 +1525,7 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
             % Retry jumped starts: contract 50% toward discrete summit and re-run fmincon
             if bid > 0 && ~acceptedRun(k) && all(isfinite(startPts(k, :)))
                 retryStart = 0.5 * startPts(k, :) + 0.5 * [pSeed, rSeed];
-                if ~localInBasin(labels, pAx, rAx, retryStart, bid)
+                if ~localInBasin(labels, pAx, rAx, retryStart, bid, isDimBasin, lamUm_b)
                     retryStart = 0.25 * startPts(k, :) + 0.75 * [pSeed, rSeed];
                 end
                 try
@@ -1459,7 +1535,7 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
                         'StartPointsOnly', true, ...
                         'NumMaxima', 1, ...
                         'PBounds', pBox, 'RBounds', rBox, ...
-                        'RatioLower', ratioLowerVal, 'RatioUpper', ratioUpperVal, ...
+                        'RatioLower', ratioLoBox, 'RatioUpper', ratioHiBox, ...
                         'FunctionTolerance', cfg.functionTolerance, ...
                         'StepTolerance', cfg.stepTolerance, ...
                         'OptimalityTolerance', cfg.optimalityTolerance, ...
@@ -1475,7 +1551,7 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
                         rEnd = retrySol(1).X(:)';
                         rVal = -retrySol(1).Fval;
                         rExit = double(retrySol(1).Exitflag);
-                        if localInBasin(labels, pAx, rAx, rEnd, bid) && isfinite(rVal) && rExit >= 0
+                        if localInBasin(labels, pAx, rAx, rEnd, bid, isDimBasin, lamUm_b) && isfinite(rVal) && rExit >= 0
                             reporter.info(sprintf( ...
                                 "[Metric_%s] %s: Start #%d jumped out; contracted start [%.1f, %.1f] nm converged in basin %d (val=%.4g, exit=%d)", ...
                                 primaryMetric, seedLabel, k, retryStart*1e3, bid, rVal, rExit));
@@ -1590,9 +1666,9 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
 end
 
 function grid = localMaskToLimits(grid, pS, rS, cfg)
-    % Set cells outside cfg.pLimits × cfg.rLimits (nm) to NaN so watershed
+    % Set cells outside search bounds to NaN so watershed
     % basins never extend beyond the refinement search domain.
-    if isempty(grid) || ~isfield(cfg, 'pLimits') || ~isfield(cfg, 'rLimits')
+    if isempty(grid)
         return;
     end
     % When using precomputed predictions data, follow data without artificial limits
@@ -1600,9 +1676,22 @@ function grid = localMaskToLimits(grid, pS, rS, cfg)
         return;
     end
     tol = 1e-9;
-    pIn = pS(:)' >= cfg.pLimits(1) * 1e-3 - tol & pS(:)' <= cfg.pLimits(2) * 1e-3 + tol;
-    rIn = rS(:) >= cfg.rLimits(1) * 1e-3 - tol & rS(:) <= cfg.rLimits(2) * 1e-3 + tol;
-    grid(~(rIn & pIn)) = NaN;
+    isDim = isfield(cfg, 'coordFrame') && string(cfg.coordFrame) == "dimensionless";
+    if isDim
+        if ~isfield(cfg, 'pLamLimits') || ~isfield(cfg, 'dpLimits') || isempty(cfg.pLamLimits) || isempty(cfg.dpLimits)
+            return;
+        end
+        pIn = pS(:)' >= cfg.pLamLimits(1) - tol & pS(:)' <= cfg.pLamLimits(2) + tol;
+        rIn = rS(:) >= cfg.dpLimits(1) - tol & rS(:) <= cfg.dpLimits(2) + tol;
+        grid(~(rIn & pIn)) = NaN;
+    else
+        if ~isfield(cfg, 'pLimits') || ~isfield(cfg, 'rLimits')
+            return;
+        end
+        pIn = pS(:)' >= cfg.pLimits(1) * 1e-3 - tol & pS(:)' <= cfg.pLimits(2) * 1e-3 + tol;
+        rIn = rS(:) >= cfg.rLimits(1) * 1e-3 - tol & rS(:) <= cfg.rLimits(2) * 1e-3 + tol;
+        grid(~(rIn & pIn)) = NaN;
+    end
 end
 
 function tbl = localFlagDuplicateOptima(tbl, candidateTable, valueField, reporter, primaryMetric)
@@ -1661,14 +1750,24 @@ function starts = localFarthestPointStarts(seedPt, pool, nStarts, cellSize)
     end
 end
 
-function tf = localInBasin(labels, pAx, rAx, pt, bid)
+function tf = localInBasin(labels, pAx, rAx, pt, bid, isDim, lamUm)
     % True when the grid cell nearest pt, or any of its 8 neighbours, is in basin bid.
+    if nargin < 6, isDim = false; end
+    if nargin < 7 || ~(isfinite(lamUm) && lamUm > 0), lamUm = 0.785; end
     tf = false;
     if any(~isfinite(pt))
         return;
     end
-    [dp, ip] = min(abs(pAx - pt(1)));
-    [dr, ir] = min(abs(rAx - pt(2)));
+    if isDim
+        if pt(1) <= 0, return; end
+        qx = pt(1) / lamUm;
+        qy = 2 * pt(2) / pt(1);
+    else
+        qx = pt(1);
+        qy = pt(2);
+    end
+    [dp, ip] = min(abs(pAx - qx));
+    [dr, ir] = min(abs(rAx - qy));
     if numel(pAx) > 1 && dp > 1.5 * median(abs(diff(pAx))), return; end
     if numel(rAx) > 1 && dr > 1.5 * median(abs(diff(rAx))), return; end
     nb = labels(max(ir-1, 1):min(ir+1, size(labels, 1)), max(ip-1, 1):min(ip+1, size(labels, 2)));

@@ -405,7 +405,10 @@ function setup(htmlComponent) {
         if (d.periodMax !== undefined) { document.getElementById("periodMax").value = d.periodMax; }
         if (d.radiusMin !== undefined) { document.getElementById("radiusMin").value = d.radiusMin; }
         if (d.radiusMax !== undefined) { document.getElementById("radiusMax").value = d.radiusMax; }
-        appendLog("Grid bounds synced with data: P=[" + d.periodMin + ", " + d.periodMax + "] nm, R=[" + d.radiusMin + ", " + d.radiusMax + "] nm.");
+        window._predCoordFrame = d.coordFrame || "";
+        updateOptFrameMismatchBanner();
+        var frameMsg = d.coordFrame ? (" [" + d.coordFrame + " frame]") : "";
+        appendLog("Grid bounds synced with data" + frameMsg + ": P=[" + d.periodMin + ", " + d.periodMax + "] nm, R=[" + d.radiusMin + ", " + d.radiusMax + "] nm.");
     });
 
     // Listen to metric/variant changes and sync to MATLAB state
@@ -443,6 +446,7 @@ function setup(htmlComponent) {
     });
 
     toggleDataSource();
+    toggleOptCoordFrame();
     initializeEmptySeedTable();
 }
 
@@ -598,12 +602,19 @@ function collectConfig() {
 
     return {
         dataSource: getDataSource(),
+        coordFrame: getOptCoordFrame(),
         discreteOnly: chk("discreteOnly"),
         laserWavelength: num("laserWavelength"),
         periodMin: num("periodMin"),
         periodMax: num("periodMax"),
         radiusMin: num("radiusMin"),
         radiusMax: num("radiusMax"),
+        pLamMin: num("optPLamMin") || 0.70,
+        pLamMax: num("optPLamMax") || 1.78,
+        dpMin: num("optDPMin") || 0.19,
+        dpMax: num("optDPMax") || 0.98,
+        numPLam: Math.max(2, Math.round(num("optNumPLam") || 240)),
+        numDP: Math.max(2, Math.round(num("optNumDP") || 180)),
         stokesShiftMin: sMin,
         stokesShiftMax: sMax,
         detectShiftWindow: chk("detectShiftWindow"),
@@ -723,6 +734,65 @@ function toggleDataSource() {
     }
     if (source === "predictions" && window.htmlComponent) {
         window.htmlComponent.sendEventToMATLAB("GetPredictionBounds", {});
+    }
+    updateOptFrameMismatchBanner();
+}
+
+function getOptCoordFrame() {
+    var radios = document.getElementsByName("optCoordFrameGroup");
+    for (var i = 0; i < radios.length; i++) {
+        if (radios[i].checked) return radios[i].value;
+    }
+    return "PR";
+}
+
+function toggleOptCoordFrame() {
+    var frame = getOptCoordFrame();
+    var prEl = document.getElementById("optGridPRFields");
+    var dimEl = document.getElementById("optGridDimFields");
+    if (prEl) prEl.style.display = (frame === "PR") ? "" : "none";
+    if (dimEl) dimEl.style.display = (frame === "dimensionless") ? "" : "none";
+    updateOptDimPreviewHint();
+    updateOptFrameMismatchBanner();
+}
+
+function updateOptDimPreviewHint() {
+    var hint = document.getElementById("optDimPreviewHint");
+    if (!hint) return;
+    var lamL = num("laserWavelength") || 785;
+    var uMin = num("optPLamMin") || 0.70;
+    var uMax = num("optPLamMax") || 1.78;
+    var phiMin = num("optDPMin") || 0.19;
+    var phiMax = num("optDPMax") || 0.98;
+    var nU = Math.max(2, Math.round(num("optNumPLam") || 240));
+    var nPhi = Math.max(2, Math.round(num("optNumDP") || 180));
+    var pMinNm = uMin * lamL;
+    var pMaxNm = uMax * lamL;
+    var rMinNm = 0.5 * phiMin * pMinNm;
+    var rMaxNm = 0.5 * phiMax * pMaxNm;
+    hint.textContent = "Equiv. span at \u03bb_L=" + lamL.toFixed(1) + " nm: P \u2208 [" +
+        pMinNm.toFixed(1) + ", " + pMaxNm.toFixed(1) + "] nm, r \u2208 [" +
+        rMinNm.toFixed(1) + ", " + rMaxNm.toFixed(1) + "] nm (" +
+        nU + " \u00d7 " + nPhi + " = " + (nU * nPhi).toLocaleString() + " pts).";
+}
+
+function updateOptFrameMismatchBanner() {
+    var el = document.getElementById("optFrameMismatchWarn");
+    if (!el) return;
+    var src = getDataSource();
+    var reqFrame = getOptCoordFrame();
+    var predFrame = window._predCoordFrame || "";
+    if (src === "predictions" && predFrame && predFrame !== reqFrame) {
+        var predLabel = (predFrame === "dimensionless") ? "Dimensionless (P/\u03bb_L, D/P)" :
+                        (predFrame === "PR" ? "Physical (P, r)" : "Scattered");
+        var reqLabel = (reqFrame === "dimensionless") ? "Dimensionless (P/\u03bb_L, D/P)" : "Physical (P, r)";
+        el.innerHTML = "<strong>Coordinate frame mismatch:</strong> <code>db.Pred</code> is in <strong>" + predLabel +
+            "</strong>, while Optimize is set to <strong>" + reqLabel +
+            "</strong>. Go to <strong>Stage 4 Predict</strong> to generate predictions in " + reqLabel +
+            ", or switch the Optimize coordinate frame.";
+        el.style.display = "block";
+    } else {
+        el.style.display = "none";
     }
 }
 
@@ -1680,11 +1750,26 @@ function toggleAllDbOptima(masterCb) {
                                 </div>
                             </div>
 
+                            <div class="field" style="margin-top:6px;">
+                                <label>Working Coordinate Frame</label>
+                                <div style="display:flex; gap:12px; padding:4px 0;">
+                                    <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
+                                        <input type="radio" name="optCoordFrameGroup" value="PR" checked onchange="toggleOptCoordFrame()">
+                                        Physical (P, r)
+                                    </label>
+                                    <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
+                                        <input type="radio" name="optCoordFrameGroup" value="dimensionless" onchange="toggleOptCoordFrame()">
+                                        Dimensionless (P/λ<sub>L</sub>, D/P)
+                                    </label>
+                                </div>
+                            </div>
+
                             <div id="predFields" style="display:none; padding:4px 0;">
                                 <div style="display:flex;align-items:center;gap:8px;padding:2px 0;">
                                     <span style="font-size:11px;color:var(--text-secondary);">Predictions in DB:</span>
                                     <span id="reqPredBadge" style="font-size:12px;font-weight:600;color:var(--error);">&#10007; Not cached</span>
                                 </div>
+                                <div id="optFrameMismatchWarn" style="display:none;margin-top:6px;padding:6px 8px;border-radius:4px;background:var(--warning-bg);border:1px solid var(--warning-border);color:var(--pal-d80);font-size:11px;line-height:1.4;"></div>
                             </div>
 
                             <div id="modelFields">
@@ -1739,13 +1824,14 @@ function toggleAllDbOptima(masterCb) {
                             <div class="field-row">
                                 <div class="field">
                                     <label>Laser λ (nm)</label>
-                                    <input type="number" id="laserWavelength" value="785" step="0.1">
+                                    <input type="number" id="laserWavelength" value="785" step="0.1" oninput="updateOptDimPreviewHint()">
                                 </div>
-                                <div class="field">
+                                <div class="field" id="optSpatialResField">
                                     <label>Spatial Res (nm)</label>
                                     <input type="number" id="spatialResolution" value="2" step="0.1" min="0.1">
                                 </div>
                             </div>
+                            <div id="optGridPRFields">
                             <div class="field-row">
                                 <div class="field">
                                     <label>Period Min (nm)</label>
@@ -1765,6 +1851,40 @@ function toggleAllDbOptima(masterCb) {
                                     <label>Radius Max (nm)</label>
                                     <input type="number" id="radiusMax" value="700" step="1">
                                 </div>
+                            </div>
+                            </div>
+                            <div id="optGridDimFields" style="display:none;">
+                            <div class="field-row">
+                                <div class="field">
+                                    <label>Laser-Scaled Period P/λ<sub>L</sub> Min</label>
+                                    <input type="number" id="optPLamMin" value="0.70" step="0.01" min="0.05" oninput="updateOptDimPreviewHint()">
+                                </div>
+                                <div class="field">
+                                    <label>Laser-Scaled Period P/λ<sub>L</sub> Max</label>
+                                    <input type="number" id="optPLamMax" value="1.78" step="0.01" min="0.05" oninput="updateOptDimPreviewHint()">
+                                </div>
+                            </div>
+                            <div class="field-row">
+                                <div class="field">
+                                    <label>Packing Factor D/P Min</label>
+                                    <input type="number" id="optDPMin" value="0.19" step="0.01" min="0.01" max="0.99" oninput="updateOptDimPreviewHint()">
+                                </div>
+                                <div class="field">
+                                    <label>Packing Factor D/P Max</label>
+                                    <input type="number" id="optDPMax" value="0.98" step="0.01" min="0.02" max="0.999" oninput="updateOptDimPreviewHint()">
+                                </div>
+                            </div>
+                            <div class="field-row">
+                                <div class="field">
+                                    <label>P/λ<sub>L</sub> Points</label>
+                                    <input type="number" id="optNumPLam" value="240" step="10" min="2" oninput="updateOptDimPreviewHint()">
+                                </div>
+                                <div class="field">
+                                    <label>D/P Points</label>
+                                    <input type="number" id="optNumDP" value="180" step="10" min="2" oninput="updateOptDimPreviewHint()">
+                                </div>
+                            </div>
+                            <p class="hint" id="optDimPreviewHint"></p>
                             </div>
                             <div class="field-row">
                                 <div class="field">

@@ -556,6 +556,11 @@ classdef VisualizeController < handle
             end
             rep.checkStop("Map2D");
 
+            coordFrame = lower(obj.safeStr(d, "coordFrame", "PR"));
+            if coordFrame ~= "dimensionless", coordFrame = "PR"; end
+            laserWl = obj.safeNum(d, "laserWavelength", 785);
+            if ~(laserWl > 0), laserWl = 785; end
+
             method = lower(obj.safeStr(d, "renderMethod", "triangulated"));
             validMethods = ["triangulated", "voronoi", "nearest", "natural", "linear", "grid"];
             if ~ismember(method, validMethods), method = "triangulated"; end
@@ -582,21 +587,46 @@ classdef VisualizeController < handle
                 if isempty(op), warns(end+1) = "No saved optima to overlay."; end
             end
 
+            if coordFrame == "dimensionless"
+                xPlot = P ./ laserWl;
+                yPlot = 2 .* R ./ P;
+                if ~isempty(sp)
+                    sr = 2 .* sr ./ sp;
+                    sp = sp ./ laserWl;
+                end
+                if ~isempty(op)
+                    orr = 2 .* orr ./ op;
+                    op = op ./ laserWl;
+                end
+                xLbl = "Laser-Scaled Period " + pubAssteroidMath("\itP/\lambda_L", Weight="bold") + sprintf(" (\\lambda_L = %.0f nm)", laserWl);
+                yLbl = "Packing Factor " + pubAssteroidMath("\itD/P", Weight="bold");
+                spatialResPlot = NaN;
+            else
+                xPlot = P;
+                yPlot = R;
+                xLbl = "Period (nm)";
+                yLbl = "Radius (nm)";
+                spatialResPlot = spatialRes;
+            end
+
             ax = obj.getAx2D();
-            info = plotScatteredMap2D(ax, P, R, v, Method=method, Colormap=cmap, ...
-                SpatialResolution=spatialRes, RasterSize=rasterSize, ...
+            info = plotScatteredMap2D(ax, xPlot, yPlot, v, Method=method, Colormap=cmap, ...
+                SpatialResolution=spatialResPlot, RasterSize=rasterSize, ...
                 LogScale=obj.safeBool(d, "logScale", false), Title=titleStr, ColorbarLabel=metric, ...
-                ShowPoints=showSim, PointsP=sp, PointsR=sr, OptimaP=op, OptimaR=orr);
+                ShowPoints=showSim, PointsP=sp, PointsR=sr, OptimaP=op, OptimaR=orr, ...
+                XLabel=xLbl, YLabel=yLbl);
             rep.complete("Map2D", "2D map rendered.");
             if info.isGridded
-                layout = sprintf("grid %d×%d (r × p)", info.gridSize(1), info.gridSize(2));
+                axDimLbl = "(r × p)";
+                if coordFrame == "dimensionless", axDimLbl = "(D/P × P/λ_L)"; end
+                layout = sprintf("grid %d×%d %s", info.gridSize(1), info.gridSize(2), axDimLbl);
             elseif info.method == "triangulated"
                 layout = "unstructured Delaunay patch (exact points)";
             elseif info.method == "voronoi"
                 layout = "unstructured Voronoi patch (exact cells)";
             else
                 resStr = "";
-                if isfield(info, "resolution") && all(isfinite(info.resolution))
+                if coordFrame == "PR" && isfield(info, "resolution") && all(isfinite(info.resolution))
                     resStr = sprintf(", ~%.2g nm res", mean(info.resolution));
                 end
                 layout = sprintf("%s pcolor on %d×%d grid%s", ...
@@ -613,11 +643,30 @@ classdef VisualizeController < handle
             if ~any(spec == metric)
                 error("Visualize:NoMetric", "Spectral metric ""%s"" not found in db.%s.", metric, branch);
             end
+            coordFrame = lower(obj.safeStr(d, "coordFrame", "PR"));
+            if coordFrame ~= "dimensionless", coordFrame = "PR"; end
+            laserWl = obj.safeNum(d, "laserWavelength", 0);
+            if ~(laserWl > 0)
+                if isfield(S, "LaserWl") && ~isempty(S.LaserWl) && isfinite(S.LaserWl(1))
+                    laserWl = double(S.LaserWl(1));
+                else
+                    laserWl = obj.localLaserWl(obj.getDb());
+                end
+            end
+
             P = double(S.period(:));
             R = double(S.radius(:));
             rows = find(isfinite(P) & isfinite(R));
-            [isGrid, pU, rU, linIdx] = detectPRGrid(P(rows), R(rows));
+            [isGrid, pU, rU, linIdx] = detectSpatialGrid(P(rows), R(rows), ...
+                CoordFrame=coordFrame, LambdaLaser=laserWl);
             if ~isGrid
+                [~, ~, ~, ~, autoFrame] = detectSpatialGrid(P(rows), R(rows), ...
+                    CoordFrame="auto", LambdaLaser=laserWl);
+                if autoFrame ~= "scattered" && autoFrame ~= coordFrame
+                    error("Visualize:FrameMismatch", ['db.%s is gridded in the "%s" frame, not "%s". ' ...
+                        'Switch the Coordinate Frame selector above to match, or regenerate in Stage 4 Predict.'], ...
+                        branch, autoFrame, coordFrame);
+                end
                 error("Visualize:NotGridded", ['db.%s holds scattered samples, which cannot be rendered ' ...
                     'as a 3D volume. Populate db.Interp via "4 Predict → Raw Data (Interpolation)" ' ...
                     'and visualise that branch instead.'], branch);
@@ -664,17 +713,26 @@ classdef VisualizeController < handle
             if obj.safeBool(d, "showSimColumns", false)
                 simS = obj.safeStruct(obj.getDb(), "Sim");
                 if isfield(simS, "period") && isfield(simS, "radius") && ~isempty(simS.period)
+                    simP = double(simS.period(:));
+                    simR = double(simS.radius(:));
+                    if coordFrame == "dimensionless"
+                        simY = 2 .* simR ./ simP;
+                        simX = simP ./ laserWl;
+                    else
+                        simX = simP;
+                        simY = simR;
+                    end
                     if np >= 2
-                        jp = interp1(pV(:), (1:np)', double(simS.period(:)), "nearest");
+                        jp = interp1(pV(:), (1:np)', simX, "nearest");
                     elseif np == 1
-                        jp = ones(numel(simS.period), 1);
+                        jp = ones(numel(simX), 1);
                     else
                         jp = [];
                     end
                     if nr >= 2
-                        jr = interp1(rV(:), (1:nr)', double(simS.radius(:)), "nearest");
+                        jr = interp1(rV(:), (1:nr)', simY, "nearest");
                     elseif nr == 1
-                        jr = ones(numel(simS.radius), 1);
+                        jr = ones(numel(simY), 1);
                     else
                         jr = [];
                     end
@@ -696,12 +754,25 @@ classdef VisualizeController < handle
             alphaMax = obj.safeNum(d, "alphaMax", 1.0);
 
             viewerObj = obj.getViewer();
-            renderAnnotatedVolume(viewerObj, vol, pV, rV, lV, ...
-                Colormap=cmap, LogScale=obj.safeBool(d, "logScale", true), ...
-                AlphaCurve=alphaCurve, AlphaGamma=alphaGamma, AlphaMax=alphaMax, ...
-                MetricLabel=metric, OverlayMask=overlay);
-            rep.complete("Volume3D", "Volume rendered.");
-            msg = sprintf("3D: %s volume %d×%d×%d (r × p × λ) from db.%s.", metric, nr, np, nl, branch);
+            if coordFrame == "dimensionless"
+                renderAnnotatedVolume(viewerObj, vol, pV, rV, lV, ...
+                    Colormap=cmap, LogScale=obj.safeBool(d, "logScale", true), ...
+                    AlphaCurve=alphaCurve, AlphaGamma=alphaGamma, AlphaMax=alphaMax, ...
+                    MetricLabel=metric, OverlayMask=overlay, ...
+                    AxisLabels=["Laser-Scaled Period (P/λ_L)", "Packing Factor (D/P)", "Wavelength"], ...
+                    AxisSymbols=["P/λ_L", "D/P", "λ"], ...
+                    AxisUnits=["", "", "nm"], ...
+                    NormalizeAspect=true);
+                rep.complete("Volume3D", "Volume rendered.");
+                msg = sprintf("3D: %s volume %d×%d×%d (D/P × P/λ_L × λ) from db.%s.", metric, nr, np, nl, branch);
+            else
+                renderAnnotatedVolume(viewerObj, vol, pV, rV, lV, ...
+                    Colormap=cmap, LogScale=obj.safeBool(d, "logScale", true), ...
+                    AlphaCurve=alphaCurve, AlphaGamma=alphaGamma, AlphaMax=alphaMax, ...
+                    MetricLabel=metric, OverlayMask=overlay);
+                rep.complete("Volume3D", "Volume rendered.");
+                msg = sprintf("3D: %s volume %d×%d×%d (r × p × λ) from db.%s.", metric, nr, np, nl, branch);
+            end
         end
 
         function pred = localDataPredictor(obj, S, method, rep)
@@ -878,7 +949,7 @@ classdef VisualizeController < handle
         end
 
         function info = describeBranch(obj, S)
-            info = struct("n", 0, "isGridded", false, "gridSize", [0 0], ...
+            info = struct("n", 0, "isGridded", false, "gridFrame", "scattered", "gridSize", [0 0], ...
                 "spectralFields", {{}}, "scalarFields", {{}}, ...
                 "stdScalarFields", {{}}, "analyteScalarFields", {{}}, "otherScalarFields", {{}}, ...
                 "pRange", [NaN NaN], "rRange", [NaN NaN], "lambdaRange", [NaN NaN]);
@@ -894,8 +965,14 @@ classdef VisualizeController < handle
             if any(fin)
                 info.pRange = [min(P(fin)), max(P(fin))];
                 info.rRange = [min(R(fin)), max(R(fin))];
-                [isGrid, pU, rU] = detectPRGrid(P(fin), R(fin));
+                lamW = 785;
+                if isfield(S, "LaserWl") && ~isempty(S.LaserWl) && isfinite(S.LaserWl(1))
+                    lamW = double(S.LaserWl(1));
+                end
+                [isGrid, pU, rU, ~, detFrame] = detectSpatialGrid(P(fin), R(fin), ...
+                    CoordFrame="auto", LambdaLaser=lamW);
                 info.isGridded = isGrid;
+                info.gridFrame = char(detFrame);
                 if isGrid
                     info.gridSize = [numel(rU), numel(pU)];
                 end

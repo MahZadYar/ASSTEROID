@@ -304,14 +304,25 @@ function allData = predictGridInterp(pVec, rVec, lambdaVec, ...
 
     numT = numel(targetNames);
 
-    % Build full meshgrid and mask invalid (r >= p/2) combos
-    [RMesh, PMesh] = ndgrid(rVec, pVec);
-    geomMask = RMesh < PMesh / 2;
-    numGeom = sum(geomMask(:));
+    % Build full meshgrid or consume paired (p, r) coordinate lists
+    if logical(opts.PairedCoords)
+        if numel(pVec) ~= numel(rVec)
+            error("createDataPredictor:PairedSizeMismatch", ...
+                "When PairedCoords=true, pVec (%d) and rVec (%d) must have equal length.", ...
+                numel(pVec), numel(rVec));
+        end
+        geomMask = rVec < pVec / 2;
+        numGeom = sum(geomMask);
+        pFlat = pVec(geomMask);
+        rFlat = rVec(geomMask);
+    else
+        [RMesh, PMesh] = ndgrid(rVec, pVec);
+        geomMask = RMesh < PMesh / 2;
+        numGeom = sum(geomMask(:));
+        pFlat = PMesh(geomMask);
+        rFlat = RMesh(geomMask);
+    end
     numLout = numel(lambdaVec);
-
-    pFlat = PMesh(geomMask);
-    rFlat = RMesh(geomMask);
 
     % Unit detection and conversion to nm for spatial/spectral queries
     isUm = max(lambdaVec) < 10;
@@ -661,7 +672,7 @@ end
 function opts = parseGridOpts(varargin)
     %parseGridOpts  Parse optional name-value pairs for grid prediction.
     opts = struct("LaserWavelength", 0, "RamanWindow", [], ...
-                  "BatchSize", 1000, "ProgressFcn", []);
+                  "BatchSize", 1000, "ProgressFcn", [], "PairedCoords", false);
     for i = 1:2:numel(varargin)
         key = lower(string(varargin{i}));
         val = varargin{i+1};
@@ -670,6 +681,7 @@ function opts = parseGridOpts(varargin)
             case "ramanwindow",      opts.RamanWindow = val;
             case "batchsize",        opts.BatchSize = max(100, double(val));
             case "progressfcn",      opts.ProgressFcn = val;
+            case "pairedcoords",     opts.PairedCoords = logical(val);
         end
     end
 end

@@ -33,6 +33,8 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
         showMultiStartPaths (1,1) logical = false
         basinMap = []
         options.LogScale (1,1) logical = false
+        options.CoordFrame (1,1) string {mustBeMember(options.CoordFrame, ["PR", "dimensionless"])} = "PR"
+        options.LambdaLaser (1,1) double {mustBePositive} = 785
     end
 
     if ~isfield(results, "allData") || isempty(results.allData)
@@ -67,13 +69,27 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
         text(ax, 0.5, 0.5, "No valid data for metric: " + avgFieldName, HorizontalAlignment="center");
         return;
     end
-    [pUniq, ~, pIdx] = uniquetol(P(vIdx), 1e-6, DataScale=1);
-    [rUniq, ~, rIdx] = uniquetol(R(vIdx), 1e-6, DataScale=1);
+    isDim = (options.CoordFrame == "dimensionless");
+    lamL = options.LambdaLaser;
+    if isDim
+        [isGrid, xUniq, yUniq, linIdx] = detectSpatialGrid(P(vIdx), R(vIdx), ...
+            CoordFrame="dimensionless", LambdaLaser=lamL);
+        if ~isGrid
+            text(ax, 0.5, 0.5, "Data is not on a regular (P/\lambda_L, D/P) grid", HorizontalAlignment="center");
+            return;
+        end
+        [pGrid, rGrid] = meshgrid(xUniq, yUniq);
+        Z = NaN(size(pGrid));
+        Z(linIdx) = double(avgData(vIdx));
+    else
+        [pUniq, ~, pIdx] = uniquetol(P(vIdx), 1e-6, DataScale=1);
+        [rUniq, ~, rIdx] = uniquetol(R(vIdx), 1e-6, DataScale=1);
 
-    [pGrid, rGrid] = meshgrid(pUniq, rUniq);
-    Z = NaN(size(pGrid));
-    linIdx = sub2ind(size(Z), rIdx, pIdx);
-    Z(linIdx) = double(avgData(vIdx));
+        [pGrid, rGrid] = meshgrid(pUniq, rUniq);
+        Z = NaN(size(pGrid));
+        linIdx = sub2ind(size(Z), rIdx, pIdx);
+        Z(linIdx) = double(avgData(vIdx));
+    end
 
     if ~isnumeric(Z) || all(isnan(Z(:))) || isempty(Z)
         text(ax, 0.5, 0.5, "No valid data for metric: " + avgFieldName, HorizontalAlignment="center");
@@ -103,8 +119,13 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
     cmap = loadColormap("AssteroidColormap.txt", 256);
     colormap(ax, cmap);
     cb = colorbar(ax);
-    xlabel(ax, "Period (nm)");
-    ylabel(ax, "Radius (nm)");
+    if isDim
+        xlabel(ax, "Laser-Scaled Period " + pubAssteroidMath("\itP/\lambda_L", Weight="bold") + sprintf(" (\\lambda_L = %.0f nm)", lamL));
+        ylabel(ax, "Packing Factor " + pubAssteroidMath("\itD/P", Weight="bold"));
+    else
+        xlabel(ax, "Period (nm)");
+        ylabel(ax, "Radius (nm)");
+    end
     if parsedVar.variantKind == "laser"
         baseTitle = baseMetric + " (at laser " + pubAssteroidMath("\lambda", Weight="bold") + ")";
     elseif parsedVar.variantKind == "analyte"
@@ -125,7 +146,10 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
         "Z_linear", Z, ...
         "logScale", options.LogScale, ...
         "baseTitle", baseTitle, ...
-        "cb", cb);
+        "cb", cb, ...
+        "coordFrame", options.CoordFrame, ...
+        "lambdaLaser", lamL);
+    ax.UserData = struct("coordFrame", options.CoordFrame, "lambdaLaser", lamL);
     axis(ax, "tight");
     hold(ax, "on");
 
@@ -160,7 +184,7 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
             basinSeeds = originalSeeds;
         end
         try
-            renderBasinTerritories(ax, basinMap, basinSeeds, seedColors);
+            renderBasinTerritories(ax, basinMap, basinSeeds, seedColors, isDim, lamL);
         catch basinErr
             fprintf("[plotOptimizeHeatmap] Basin overlay warning: %s\n", basinErr.message);
         end
@@ -175,11 +199,14 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
                 pVal = double(s.P);
                 rVal = double(s.R);
                 if isfinite(pVal) && isfinite(rVal)
-                    sIdx = max(1, min(i, size(seedColors, 1)));
-                    clr = seedColors(sIdx, :);
-                    plot(ax, pVal, rVal, "o", MarkerSize=6, ...
-                        MarkerFaceColor="none", MarkerEdgeColor=clr, ...
-                        HandleVisibility="off");
+                    [xVal, yVal] = localToPlotXY(pVal, rVal, isDim, lamL);
+                    if isfinite(xVal) && isfinite(yVal)
+                        sIdx = max(1, min(i, size(seedColors, 1)));
+                        clr = seedColors(sIdx, :);
+                        plot(ax, xVal, yVal, "o", MarkerSize=6, ...
+                            MarkerFaceColor="none", MarkerEdgeColor=clr, ...
+                            HandleVisibility="off");
+                    end
                 end
             end
         end
@@ -194,11 +221,14 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
                 pVal = double(s.P);
                 rVal = double(s.R);
                 if isfinite(pVal) && isfinite(rVal)
-                    sIdx = max(1, min(i, size(seedColors, 1)));
-                    clr = seedColors(sIdx, :);
-                    plot(ax, pVal, rVal, "o", MarkerSize=7, ...
-                        MarkerFaceColor=clr, MarkerEdgeColor=clr, ...
-                        LineWidth=1.2, HandleVisibility="off");
+                    [xVal, yVal] = localToPlotXY(pVal, rVal, isDim, lamL);
+                    if isfinite(xVal) && isfinite(yVal)
+                        sIdx = max(1, min(i, size(seedColors, 1)));
+                        clr = seedColors(sIdx, :);
+                        plot(ax, xVal, yVal, "o", MarkerSize=7, ...
+                            MarkerFaceColor=clr, MarkerEdgeColor=clr, ...
+                            LineWidth=1.2, HandleVisibility="off");
+                    end
                 end
             end
         end
@@ -217,9 +247,11 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
                 end
 
                 txtLines = ['\bf' char(tagStr) '\rm'];
+                [xTxt, yTxt] = localToPlotXY(double(s.P), double(s.R), isDim, lamL);
+                if ~(isfinite(xTxt) && isfinite(yTxt)), continue; end
 
                 try
-                    textHandles(i) = text(ax, s.P, s.R, txtLines, ...
+                    textHandles(i) = text(ax, xTxt, yTxt, txtLines, ...
                         Interpreter="tex", ...
                         Color="white", FontName="Fira Sans", FontSize=9, ...
                         BackgroundColor="none", EdgeColor="none", ...
@@ -237,8 +269,13 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
                 drawnow nocallbacks;
                 xRange = diff(ax.XLim);
                 yRange = diff(ax.YLim);
-                padX = max(0.002 * xRange, 0.5);
-                padY = max(0.008 * yRange, 0.5);
+                if isDim
+                    padX = 0.004 * xRange;
+                    padY = 0.010 * yRange;
+                else
+                    padX = max(0.002 * xRange, 0.5);
+                    padY = max(0.008 * yRange, 0.5);
+                end
                 for i = find(validMaskT)'
                     t = textHandles(i);
                     if ~isvalid(t) || ~isvalid(ax)
@@ -264,14 +301,15 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
 
     % Overlay MultiStart attempt paths
     if showMultiStartPaths && ~isempty(attemptTrajectories)
-        renderTrajectoryPaths(ax, attemptTrajectories, seedColors);
+        renderTrajectoryPaths(ax, attemptTrajectories, seedColors, isDim, lamL);
     end
 
     % Overlay raw data measurement points (interpolation mode)
     if isfield(allData, "rawDataPoints") && isstruct(allData.rawDataPoints)
         rawPts = allData.rawDataPoints;
         if isfield(rawPts, "P") && isfield(rawPts, "R")
-            plot(ax, rawPts.P, rawPts.R, "k.", MarkerSize=4, DisplayName="Raw data points");
+            [rx, ry] = localToPlotXY(double(rawPts.P), double(rawPts.R), isDim, lamL);
+            plot(ax, rx, ry, "k.", MarkerSize=4, DisplayName="Raw data points");
         end
     end
 
@@ -289,8 +327,20 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
     applyAssteroidPlotStyle(ax, ApplyColors=false);
 end
 
-function renderBasinTerritories(ax, basinMap, seeds, seedColors)
+function [xOut, yOut] = localToPlotXY(pNm, rNm, isDim, lamL)
+    if isDim
+        xOut = pNm ./ lamL;
+        yOut = 2 .* rNm ./ pNm;
+    else
+        xOut = pNm;
+        yOut = rNm;
+    end
+end
+
+function renderBasinTerritories(ax, basinMap, seeds, seedColors, isDim, lamL)
 %renderBasinTerritories  Fill seeded basins with the seed colour, outline the rest.
+    if nargin < 5, isDim = false; end
+    if nargin < 6 || ~(isfinite(lamL) && lamL > 0), lamL = 785; end
     seededIds = [];
     if ~isempty(seeds) && isstruct(seeds)
         seeds = seeds(:);
@@ -310,7 +360,7 @@ function renderBasinTerritories(ax, basinMap, seeds, seedColors)
             if bid == 0
                 continue;
             end
-            [px, py] = localBasinOutline(basinMap, bid);
+            [px, py] = localBasinOutline(basinMap, bid, isDim, lamL);
             if isempty(px)
                 continue;
             end
@@ -325,33 +375,58 @@ function renderBasinTerritories(ax, basinMap, seeds, seedColors)
     if isfield(basinMap, "polygons") && ~isempty(basinMap.polygons)
         for k = 1:numel(basinMap.polygons)
             poly = basinMap.polygons(k);
-            if any(seededIds == poly.BasinId) || isempty(poly.P_nm)
+            if any(seededIds == poly.BasinId)
                 continue;
             end
-            plot(ax, poly.P_nm, poly.R_nm, ":", Color=[0.85 0.85 0.85], LineWidth=0.75, ...
-                HandleVisibility="off", PickableParts="none", HitTest="off");
+            if isDim && isfield(poly, "U") && isfield(poly, "Phi") && ~isempty(poly.U)
+                plot(ax, poly.U, poly.Phi, ":", Color=[0.85 0.85 0.85], LineWidth=0.75, ...
+                    HandleVisibility="off", PickableParts="none", HitTest="off");
+            elseif ~isempty(poly.P_nm)
+                [px, py] = localToPlotXY(double(poly.P_nm), double(poly.R_nm), isDim, lamL);
+                plot(ax, px, py, ":", Color=[0.85 0.85 0.85], LineWidth=0.75, ...
+                    HandleVisibility="off", PickableParts="none", HitTest="off");
+            end
         end
     end
 end
 
 function tf = localNearBasin(basinMap, P_nm, R_nm, bid)
 %localNearBasin  True when the cell nearest (P, R) or one of its 8 neighbours is in bid.
-    [~, ip] = min(abs(double(basinMap.pAxis_nm(:)) - double(P_nm)));
-    [~, ir] = min(abs(double(basinMap.rAxis_nm(:)) - double(R_nm)));
+    if isfield(basinMap, "coordFrame") && string(basinMap.coordFrame) == "dimensionless" ...
+            && isfield(basinMap, "uAxis") && isfield(basinMap, "phiAxis")
+        lamB = 785;
+        if isfield(basinMap, "lambdaLaser") && isfinite(basinMap.lambdaLaser) && basinMap.lambdaLaser > 0
+            lamB = double(basinMap.lambdaLaser);
+        end
+        if double(P_nm) <= 0, tf = false; return; end
+        [~, ip] = min(abs(double(basinMap.uAxis(:)) - double(P_nm) / lamB));
+        [~, ir] = min(abs(double(basinMap.phiAxis(:)) - 2 * double(R_nm) / double(P_nm)));
+    else
+        [~, ip] = min(abs(double(basinMap.pAxis_nm(:)) - double(P_nm)));
+        [~, ir] = min(abs(double(basinMap.rAxis_nm(:)) - double(R_nm)));
+    end
     L = basinMap.labels;
     nb = L(max(ir-1, 1):min(ir+1, size(L, 1)), max(ip-1, 1):min(ip+1, size(L, 2)));
     tf = any(nb(:) == bid);
 end
 
-function [px, py] = localBasinOutline(basinMap, bid)
-%localBasinOutline  Outer boundary (nm) of basin bid, from cache or bwboundaries.
+function [px, py] = localBasinOutline(basinMap, bid, isDim, lamL)
+%localBasinOutline  Outer boundary of basin bid in plot coordinates.
+    if nargin < 3, isDim = false; end
+    if nargin < 4 || ~(isfinite(lamL) && lamL > 0), lamL = 785; end
     px = [];  py = [];
     if isfield(basinMap, "polygons") && ~isempty(basinMap.polygons)
         k = find([basinMap.polygons.BasinId] == bid, 1);
-        if ~isempty(k) && ~isempty(basinMap.polygons(k).P_nm)
-            px = basinMap.polygons(k).P_nm(:);
-            py = basinMap.polygons(k).R_nm(:);
-            return;
+        if ~isempty(k)
+            poly = basinMap.polygons(k);
+            if isDim && isfield(poly, "U") && isfield(poly, "Phi") && ~isempty(poly.U)
+                px = double(poly.U(:));
+                py = double(poly.Phi(:));
+                return;
+            elseif ~isempty(poly.P_nm)
+                [px, py] = localToPlotXY(double(poly.P_nm(:)), double(poly.R_nm(:)), isDim, lamL);
+                return;
+            end
         end
     end
     B = bwboundaries(basinMap.labels == bid, 8, "noholes");
@@ -360,12 +435,20 @@ function [px, py] = localBasinOutline(basinMap, bid)
     end
     [~, longest] = max(cellfun(@(b) size(b, 1), B));
     b = B{longest};
-    px = double(basinMap.pAxis_nm(b(:, 2)));  px = px(:);
-    py = double(basinMap.rAxis_nm(b(:, 1)));  py = py(:);
+    if isDim && isfield(basinMap, "uAxis") && isfield(basinMap, "phiAxis")
+        px = double(basinMap.uAxis(b(:, 2))); px = px(:);
+        py = double(basinMap.phiAxis(b(:, 1))); py = py(:);
+    else
+        pxRaw = double(basinMap.pAxis_nm(b(:, 2))); pxRaw = pxRaw(:);
+        pyRaw = double(basinMap.rAxis_nm(b(:, 1))); pyRaw = pyRaw(:);
+        [px, py] = localToPlotXY(pxRaw, pyRaw, isDim, lamL);
+    end
 end
 
-function renderTrajectoryPaths(ax, trajectories, seedColors)
+function renderTrajectoryPaths(ax, trajectories, seedColors, isDim, lamL)
 %renderTrajectoryPaths Draw MultiStart iteration paths on axes.
+    if nargin < 4, isDim = false; end
+    if nargin < 5 || ~(isfinite(lamL) && lamL > 0), lamL = 785; end
     trajectories = trajectories(:);
     for i = 1:numel(trajectories)
         tr = trajectories(i);
@@ -390,8 +473,8 @@ function renderTrajectoryPaths(ax, trajectories, seedColors)
                 nPts = size(pathX, 1);
                 arrowFrac = 0.35;
                 for seg = 1:(nPts - 1)
-                    x1 = pathX(seg, 1);  y1 = pathX(seg, 2);
-                    x2 = pathX(seg + 1, 1);  y2 = pathX(seg + 1, 2);
+                    [x1, y1] = localToPlotXY(pathX(seg, 1), pathX(seg, 2), isDim, lamL);
+                    [x2, y2] = localToPlotXY(pathX(seg + 1, 1), pathX(seg + 1, 2), isDim, lamL);
                     dx = x2 - x1;  dy = y2 - y1;
                     plot(ax, [x1, x2], [y1, y2], "-", ...
                         Color=lineClr, LineWidth=0.5, HandleVisibility="off");
@@ -406,21 +489,24 @@ function renderTrajectoryPaths(ax, trajectories, seedColors)
                 end
                 if nPts > 2
                     dotClr = 0.5 * clr + 0.5;
-                    plot(ax, pathX(2:end-1, 1), pathX(2:end-1, 2), ...
-                        ".", Color=dotClr, MarkerSize=4, HandleVisibility="off");
+                    [xd, yd] = localToPlotXY(pathX(2:end-1, 1), pathX(2:end-1, 2), isDim, lamL);
+                    plot(ax, xd, yd, ".", Color=dotClr, MarkerSize=4, HandleVisibility="off");
                 end
             else
-                plot(ax, [tr.StartP, tr.EndP], [tr.StartR, tr.EndR], ...
+                [sx, sy] = localToPlotXY(tr.StartP, tr.StartR, isDim, lamL);
+                [ex, ey] = localToPlotXY(tr.EndP, tr.EndR, isDim, lamL);
+                plot(ax, [sx, ex], [sy, ey], ...
                     "-", Color=lineClr, LineWidth=0.5, HandleVisibility="off");
             end
 
             ud = buildTrajectoryUserData(tr, hasIterPath);
+            [sx0, sy0] = localToPlotXY(tr.StartP, tr.StartR, isDim, lamL);
             if isAccepted
-                h = plot(ax, tr.StartP, tr.StartR, ".", Color=clr, ...
+                h = plot(ax, sx0, sy0, ".", Color=clr, ...
                     MarkerSize=5, HandleVisibility="off");
             else
                 rejClr = 0.6 * clr + 0.4;
-                h = plot(ax, tr.StartP, tr.StartR, "x", Color=rejClr, ...
+                h = plot(ax, sx0, sy0, "x", Color=rejClr, ...
                     LineWidth=0.8, MarkerSize=6, HandleVisibility="off");
             end
             h.UserData = ud;
@@ -454,9 +540,26 @@ function txt = optimizeHeatmapDataCursorText(~, event_obj)
 %optimizeHeatmapDataCursorText Custom datacursor text for heatmap diagnostics.
     pos = event_obj.Position;
     target = event_obj.Target;
+    ax = ancestor(target, "axes");
+    isDim = false;
+    lamL = 785;
+    if ~isempty(ax) && isstruct(ax.UserData) && isfield(ax.UserData, "coordFrame")
+        isDim = string(ax.UserData.coordFrame) == "dimensionless";
+        if isfield(ax.UserData, "lambdaLaser") && isfinite(ax.UserData.lambdaLaser)
+            lamL = double(ax.UserData.lambdaLaser);
+        end
+    end
 
-    txt = {sprintf("Period: %.1f nm", pos(1)), ...
-           sprintf("Radius: %.1f nm", pos(2))};
+    if isDim
+        pNm = pos(1) * lamL;
+        rNm = 0.5 * pos(2) * pNm;
+        txt = {sprintf("P/\\lambda_L: %.4f", pos(1)), ...
+               sprintf("D/P: %.4f", pos(2)), ...
+               sprintf("(P = %.1f nm, r = %.1f nm)", pNm, rNm)};
+    else
+        txt = {sprintf("Period: %.1f nm", pos(1)), ...
+               sprintf("Radius: %.1f nm", pos(2))};
+    end
 
     if isstruct(target.UserData) && isfield(target.UserData, "SeedIndex")
         ud = target.UserData;

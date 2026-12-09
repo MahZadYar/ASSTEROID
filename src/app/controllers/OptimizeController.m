@@ -113,10 +113,23 @@ classdef OptimizeController < handle
             workDir = obj.session.workDir;
 
             laserWl = obj.safeNum(d, "laserWavelength", 785);
+            coordFrame = lower(obj.safeStr(d, "coordFrame", "PR"));
+            if coordFrame ~= "dimensionless"
+                coordFrame = "PR";
+            end
+            obj.updateOptimizeState("coordFrame", coordFrame);
+            obj.updateOptimizeState("laserWavelength", laserWl);
+
             pMin = obj.safeNum(d, "periodMin", 400);
             pMax = obj.safeNum(d, "periodMax", 1400);
             rMin = obj.safeNum(d, "radiusMin", 50);
             rMax = obj.safeNum(d, "radiusMax", 700);
+            pLamMin = obj.safeNum(d, "pLamMin", 0.70);
+            pLamMax = obj.safeNum(d, "pLamMax", 1.78);
+            dpMin = obj.safeNum(d, "dpMin", 0.19);
+            dpMax = obj.safeNum(d, "dpMax", 0.98);
+            numPLam = max(2, round(obj.safeNum(d, "numPLam", 240)));
+            numDP = max(2, round(obj.safeNum(d, "numDP", 180)));
 
             if isfield(obj.session.db, "Pred") && isstruct(obj.session.db.Pred) && ...
                     isfield(obj.session.db.Pred, "period") && isfield(obj.session.db.Pred, "radius") && ...
@@ -159,6 +172,11 @@ classdef OptimizeController < handle
                 LambdaLaser = laserWl, ...
                 PLimits = [pMin, pMax], ...
                 RLimits = [rMin, rMax], ...
+                CoordFrame = coordFrame, ...
+                PLamLimits = [pLamMin, pLamMax], ...
+                DPLimits = [dpMin, dpMax], ...
+                NumPLam = numPLam, ...
+                NumDP = numDP, ...
                 StokesShiftLimits = [sMin, sMax], ...
                 StokesShiftResolution = sRes, ...
                 MetricsToLocate = string(baseMetric), ...
@@ -190,7 +208,8 @@ classdef OptimizeController < handle
             if ~isempty(ax) && isvalid(ax)
                 try
                     delete(allchild(ax));
-                    plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, [], [], [], false, [], LogScale=logScale);
+                    plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, [], [], [], false, [], ...
+                        LogScale=logScale, CoordFrame=coordFrame, LambdaLaser=laserWl);
                 catch ME_plot
                     fprintf("[OptimizeController] Visualization warning: %s\n", ME_plot.message);
                 end
@@ -216,10 +235,23 @@ classdef OptimizeController < handle
             workDir = obj.session.workDir;
 
             laserWl = obj.safeNum(d, "laserWavelength", 785);
+            coordFrame = lower(obj.safeStr(d, "coordFrame", "PR"));
+            if coordFrame ~= "dimensionless"
+                coordFrame = "PR";
+            end
+            obj.updateOptimizeState("coordFrame", coordFrame);
+            obj.updateOptimizeState("laserWavelength", laserWl);
+
             pMin = obj.safeNum(d, "periodMin", 400);
             pMax = obj.safeNum(d, "periodMax", 1400);
             rMin = obj.safeNum(d, "radiusMin", 50);
             rMax = obj.safeNum(d, "radiusMax", 700);
+            pLamMin = obj.safeNum(d, "pLamMin", 0.70);
+            pLamMax = obj.safeNum(d, "pLamMax", 1.78);
+            dpMin = obj.safeNum(d, "dpMin", 0.19);
+            dpMax = obj.safeNum(d, "dpMax", 0.98);
+            numPLam = max(2, round(obj.safeNum(d, "numPLam", 240)));
+            numDP = max(2, round(obj.safeNum(d, "numDP", 180)));
 
             if isfield(obj.session.db, "Pred") && isstruct(obj.session.db.Pred) && ...
                     isfield(obj.session.db.Pred, "period") && isfield(obj.session.db.Pred, "radius") && ...
@@ -277,6 +309,11 @@ classdef OptimizeController < handle
                 LambdaLaser      = laserWl, ...
                 PLimits          = [pMin, pMax], ...
                 RLimits          = [rMin, rMax], ...
+                CoordFrame       = coordFrame, ...
+                PLamLimits       = [pLamMin, pLamMax], ...
+                DPLimits         = [dpMin, dpMax], ...
+                NumPLam          = numPLam, ...
+                NumDP            = numDP, ...
                 StokesShiftLimits = [sMin, sMax], ...
                 StokesShiftResolution = sRes, ...
                 MetricsToLocate  = string(baseMetric), ...
@@ -344,6 +381,12 @@ classdef OptimizeController < handle
                 hasModelForPred = strlength(modelFile) > 0 && isfile(modelFile);
                 needFullSpec = (obj.safeStr(d, "dataSource", "model") == "predictions") && ~hasModelForPred && (mode == "refine");
                 [predData, ~] = obj.extractPredForOptimize(baseMetric, metricVariant, laserWl, needFullSpec);
+                isRefiningWithSeeds = (mode == "refine") && isfield(d, "seeds") && ~isempty(d.seeds);
+                if cfg.dataSource == "predictions" && ~isRefiningWithSeeds
+                    if ~obj.checkPredFrameCompatibility(predData, coordFrame, laserWl)
+                        return;
+                    end
+                end
                 cfg.cachedAllData = predData;
                 if cfg.dataSource == "predictions"
                     cfg.recomputePredictions = false;
@@ -359,9 +402,9 @@ classdef OptimizeController < handle
                 if useBasins
                     % Reuse the partition shown at seed initialisation when it
                     % matches the current metric, sensitivity, watershed params,
-                    % and scale; otherwise runLocalizationWorkflow rebuilds it.
+                    % scale, frame, and bounds; otherwise runLocalizationWorkflow rebuilds it.
                     cfg.basinMap = obj.storedBasinMap(baseMetric, metricVariant, basinSens, ...
-                        [pMin pMax], [rMin rMax], basinMinArea, basinConn, ratioLim, logScale);
+                        [pMin pMax], [rMin rMax], basinMinArea, basinConn, ratioLim, logScale, coordFrame);
                 end
 
                 % Ensure process-based parallel pool is ready (radius-box mode only;
@@ -395,7 +438,8 @@ classdef OptimizeController < handle
                     "variant", string(metricVariant), "sensitivity", basinSens, ...
                     "pLimits", [pMin pMax], "rLimits", [rMin rMax], ...
                     "minArea", basinMinArea, "connectivity", basinConn, ...
-                    "ratioLimit", ratioLim, "logScale", logScale));
+                    "ratioLimit", ratioLim, "logScale", logScale, ...
+                    "coordFrame", coordFrame));
             elseif mode == "detect"
                 obj.updateOptimizeState("basinMap", []);
             end
@@ -408,7 +452,8 @@ classdef OptimizeController < handle
                 if ~isempty(ax) && isvalid(ax)
                     try
                         delete(allchild(ax));
-                        plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, [], candidates, [], false, basinMap, LogScale=obj.resolveLogScale(d));
+                        plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, [], candidates, [], false, basinMap, ...
+                            LogScale=obj.resolveLogScale(d), CoordFrame=coordFrame, LambdaLaser=laserWl);
                     catch ME_plt
                         fprintf("[OptimizeController] Visualization warning: %s\n", ME_plt.message);
                     end
@@ -436,7 +481,8 @@ classdef OptimizeController < handle
                 try
                     delete(allchild(ax));
                     plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, ...
-                        originalSeeds, refinedSeeds, attemptTrajectories, forceTraceMode, basinMap, LogScale=obj.resolveLogScale(d));
+                        originalSeeds, refinedSeeds, attemptTrajectories, forceTraceMode, basinMap, ...
+                        LogScale=obj.resolveLogScale(d), CoordFrame=coordFrame, LambdaLaser=laserWl);
                 catch ME_plt2
                     fprintf("[OptimizeController] Visualization warning: %s\n", ME_plt2.message);
                 end
@@ -509,8 +555,10 @@ classdef OptimizeController < handle
             if ~isempty(lastRes) && ~isempty(ax) && isvalid(ax)
                 try
                     delete(allchild(ax));
+                    [cfActive, lwActive] = obj.resolveActiveCoordFrame();
                     plotOptimizeHeatmap(lastRes, baseMetric, metricVariant, ax, [], seedsNorm, [], false, ...
-                        obj.getOptimizeState("basinMap"), LogScale=obj.resolveLogScale());
+                        obj.getOptimizeState("basinMap"), LogScale=obj.resolveLogScale(), ...
+                        CoordFrame=cfActive, LambdaLaser=lwActive);
                 catch ME
                     fprintf("[OptimizeController] Update plot warning: %s\n", ME.message);
                 end
@@ -557,22 +605,41 @@ classdef OptimizeController < handle
                 otherIds = setdiff(mergedBasinIds, targetBasinId);
                 bw = basinMap.labels == targetBasinId;
                 B = bwboundaries(bw, 8, "noholes");
-                px = []; py = [];
+                px = []; py = []; ux = []; phiy = [];
+                isDimMerge = isfield(basinMap, "coordFrame") && string(basinMap.coordFrame) == "dimensionless" ...
+                    && isfield(basinMap, "uAxis") && isfield(basinMap, "phiAxis");
                 if ~isempty(B)
                     [~, longest] = max(cellfun(@(b) size(b, 1), B));
                     b = B{longest};
-                    px = double(basinMap.pAxis_nm(b(:, 2))); px = px(:);
-                    py = double(basinMap.rAxis_nm(b(:, 1))); py = py(:);
+                    if isDimMerge
+                        lamMerge = 785;
+                        if isfield(basinMap, "lambdaLaser") && isfinite(basinMap.lambdaLaser) && basinMap.lambdaLaser > 0
+                            lamMerge = double(basinMap.lambdaLaser);
+                        end
+                        ux = double(basinMap.uAxis(b(:, 2))); ux = ux(:);
+                        phiy = double(basinMap.phiAxis(b(:, 1))); phiy = phiy(:);
+                        px = ux * lamMerge;
+                        py = 0.5 * phiy .* px;
+                    else
+                        px = double(basinMap.pAxis_nm(b(:, 2))); px = px(:);
+                        py = double(basinMap.rAxis_nm(b(:, 1))); py = py(:);
+                    end
                 end
 
                 % 3. Update basinMap.polygons
                 if isfield(basinMap, "polygons") && ~isempty(basinMap.polygons)
                     kTarget = find([basinMap.polygons.BasinId] == targetBasinId, 1);
                     if isempty(kTarget)
-                        basinMap.polygons(end + 1) = struct("BasinId", targetBasinId, "P_nm", px, "R_nm", py);
+                        newPoly = struct("BasinId", targetBasinId, "P_nm", px, "R_nm", py);
+                        if isfield(basinMap.polygons, "U"), newPoly.U = ux; newPoly.Phi = phiy; end
+                        basinMap.polygons(end + 1) = newPoly;
                     else
                         basinMap.polygons(kTarget).P_nm = px;
                         basinMap.polygons(kTarget).R_nm = py;
+                        if isfield(basinMap.polygons, "U")
+                            basinMap.polygons(kTarget).U = ux;
+                            basinMap.polygons(kTarget).Phi = phiy;
+                        end
                     end
                     keepPoly = ~ismember([basinMap.polygons.BasinId], otherIds);
                     basinMap.polygons = basinMap.polygons(keepPoly);
@@ -635,7 +702,9 @@ classdef OptimizeController < handle
                 if isempty(metricVariant), metricVariant = "avg"; end
                 try
                     delete(allchild(ax));
-                    plotOptimizeHeatmap(resToPlot, baseMetric, metricVariant, ax, [], seedsNorm, [], false, basinMap, LogScale=obj.resolveLogScale());
+                    [cfActive, lwActive] = obj.resolveActiveCoordFrame();
+                    plotOptimizeHeatmap(resToPlot, baseMetric, metricVariant, ax, [], seedsNorm, [], false, basinMap, ...
+                        LogScale=obj.resolveLogScale(), CoordFrame=cfActive, LambdaLaser=lwActive);
                 catch ME
                     fprintf("[OptimizeController] MergeBasins plot warning: %s\n", ME.message);
                 end
@@ -866,6 +935,12 @@ classdef OptimizeController < handle
             pAx_nm = double(basinMap.pAxis_nm(:)');
             rAx_nm = double(basinMap.rAxis_nm(:)');
             labels = double(basinMap.labels);
+            isDimBasinSave = isfield(basinMap, "coordFrame") && string(basinMap.coordFrame) == "dimensionless" ...
+                && isfield(basinMap, "uAxis") && isfield(basinMap, "phiAxis");
+            lamSave = 785;
+            if isfield(basinMap, "lambdaLaser") && isfinite(basinMap.lambdaLaser) && basinMap.lambdaLaser > 0
+                lamSave = double(basinMap.lambdaLaser);
+            end
 
             for i = 1:nB
                 thisId = bIds(i);
@@ -899,14 +974,24 @@ classdef OptimizeController < handle
                     tagCol(i) = sprintf("Seed #%d", i);
                 end
 
-                % Compute territorial bounds from labels mask
+                % Compute territorial bounds from labels mask (always in physical nm)
                 mask = labels == thisId;
                 if any(mask, 'all')
                     [rIdxs, pIdxs] = find(mask);
-                    pMinCol(i) = min(pAx_nm(pIdxs));
-                    pMaxCol(i) = max(pAx_nm(pIdxs));
-                    rMinCol(i) = min(rAx_nm(rIdxs));
-                    rMaxCol(i) = max(rAx_nm(rIdxs));
+                    if isDimBasinSave
+                        uPts = double(basinMap.uAxis(pIdxs)) * lamSave;
+                        phiPts = double(basinMap.phiAxis(rIdxs));
+                        rPts = 0.5 * phiPts .* uPts;
+                        pMinCol(i) = min(uPts);
+                        pMaxCol(i) = max(uPts);
+                        rMinCol(i) = min(rPts);
+                        rMaxCol(i) = max(rPts);
+                    else
+                        pMinCol(i) = min(pAx_nm(pIdxs));
+                        pMaxCol(i) = max(pAx_nm(pIdxs));
+                        rMinCol(i) = min(rAx_nm(rIdxs));
+                        rMaxCol(i) = max(rAx_nm(rIdxs));
+                    end
                     if areaCol(i) == 0
                         areaCol(i) = numel(rIdxs);
                     end
@@ -955,6 +1040,12 @@ classdef OptimizeController < handle
                 'pAxis_nm',     pAx_nm, ...
                 'rAxis_nm',     rAx_nm ...
                 );
+            if isDimBasinSave
+                basinsStruct.coordFrame = "dimensionless";
+                basinsStruct.lambdaLaser = lamSave;
+                basinsStruct.uAxis = double(basinMap.uAxis(:)');
+                basinsStruct.phiAxis = double(basinMap.phiAxis(:)');
+            end
 
             obj.session.db.Basins = basinsStruct;
             obj.session.dbDirty = true;
@@ -1027,6 +1118,21 @@ classdef OptimizeController < handle
             basinMap.rAxis_nm = double(bStruct.rAxis_nm(:)');
             basinMap.pAxis = basinMap.pAxis_nm * 1e-3; % um
             basinMap.rAxis = basinMap.rAxis_nm * 1e-3; % um
+            if isfield(bStruct, "coordFrame") && string(bStruct.coordFrame) == "dimensionless"
+                basinMap.coordFrame = "dimensionless";
+                if isfield(bStruct, "lambdaLaser") && isfinite(bStruct.lambdaLaser)
+                    basinMap.lambdaLaser = double(bStruct.lambdaLaser);
+                else
+                    basinMap.lambdaLaser = 785;
+                end
+                if isfield(bStruct, "uAxis")
+                    basinMap.uAxis = double(bStruct.uAxis(:)');
+                end
+                if isfield(bStruct, "phiAxis")
+                    basinMap.phiAxis = double(bStruct.phiAxis(:)');
+                end
+                basinMap.rAxis = basinMap.rAxis_nm; % D/P (unitless)
+            end
             basinMap.polygons = bStruct.polygons;
             basinMap.values = [];
             if isfield(bStruct, "gridValue"), basinMap.peakValue = double(bStruct.gridValue); end
@@ -1078,6 +1184,14 @@ classdef OptimizeController < handle
             end
 
             % Update controller state with persistent flag so storedBasinMap allows metric decoupling
+            loadedCf = "PR";
+            loadedLw = 785;
+            if isfield(basinMap, "coordFrame") && string(basinMap.coordFrame) == "dimensionless"
+                loadedCf = "dimensionless";
+                if isfield(basinMap, "lambdaLaser") && isfinite(basinMap.lambdaLaser)
+                    loadedLw = double(basinMap.lambdaLaser);
+                end
+            end
             obj.updateOptimizeState("basinMap", basinMap);
             obj.updateOptimizeState("basinMapMeta", struct( ...
                 "metric", masterMetric, ...
@@ -1085,6 +1199,7 @@ classdef OptimizeController < handle
                 "sensitivity", NaN, ...
                 "pLimits", [min(basinMap.pAxis_nm) max(basinMap.pAxis_nm)], ...
                 "rLimits", [min(basinMap.rAxis_nm) max(basinMap.rAxis_nm)], ...
+                "coordFrame", loadedCf, ...
                 "isFromDbBasins", true, ...
                 "isUserMerged", true));
             obj.updateOptimizeState("currentSeeds", seedsVec);
@@ -1094,7 +1209,13 @@ classdef OptimizeController < handle
             if ~isempty(lastRes) && ~isempty(ax) && isvalid(ax)
                 try
                     delete(allchild(ax));
-                    plotOptimizeHeatmap(lastRes, baseMetric, metricVariant, ax, [], seedsVec, [], false, basinMap, LogScale=obj.resolveLogScale());
+                    [cfActive, lwActive] = obj.resolveActiveCoordFrame();
+                    if loadedCf == "dimensionless"
+                        cfActive = "dimensionless";
+                        lwActive = loadedLw;
+                    end
+                    plotOptimizeHeatmap(lastRes, baseMetric, metricVariant, ax, [], seedsVec, [], false, basinMap, ...
+                        LogScale=obj.resolveLogScale(), CoordFrame=cfActive, LambdaLaser=lwActive);
                 catch ME_plot
                     fprintf("[OptimizeController] Re-plot loaded basins warning: %s\n", ME_plot.message);
                 end
@@ -1483,10 +1604,23 @@ classdef OptimizeController < handle
             end
 
             laserWl = obj.safeNum(d, "laserWavelength", 785);
+            coordFrame = lower(obj.safeStr(d, "coordFrame", "PR"));
+            if coordFrame ~= "dimensionless"
+                coordFrame = "PR";
+            end
+            obj.updateOptimizeState("coordFrame", coordFrame);
+            obj.updateOptimizeState("laserWavelength", laserWl);
+
             pMin = obj.safeNum(d, "periodMin", 400);
             pMax = obj.safeNum(d, "periodMax", 1400);
             rMin = obj.safeNum(d, "radiusMin", 50);
             rMax = obj.safeNum(d, "radiusMax", 700);
+            pLamMin = obj.safeNum(d, "pLamMin", 0.70);
+            pLamMax = obj.safeNum(d, "pLamMax", 1.78);
+            dpMin = obj.safeNum(d, "dpMin", 0.19);
+            dpMax = obj.safeNum(d, "dpMax", 0.98);
+            numPLam = max(2, round(obj.safeNum(d, "numPLam", 240)));
+            numDP = max(2, round(obj.safeNum(d, "numDP", 180)));
             [sMin, sMax] = obj.resolveShiftLimits(d, "model", laserWl);
             sRes = obj.safeNum(d, "stokesShiftResolution", 5);
             spatialRes = obj.safeNum(d, "spatialResolution", 2);
@@ -1506,6 +1640,11 @@ classdef OptimizeController < handle
                 PLimits             = [pMin, pMax], ...
                 RLimits             = [rMin, rMax], ...
                 Resolution          = spatialRes, ...
+                CoordFrame          = coordFrame, ...
+                PLamLimits          = [pLamMin, pLamMax], ...
+                DPLimits            = [dpMin, dpMax], ...
+                NumPLam             = numPLam, ...
+                NumDP               = numDP, ...
                 StokesShiftLimits   = [sMin, sMax], ...
                 StokesShiftResolution = sRes, ...
                 LinkMetricsToGrid   = linkMetrics, ...
@@ -1516,11 +1655,21 @@ classdef OptimizeController < handle
 
             analyteSpecPred = resolveAnalyteSpectrum(obj.session, FallbackToDefault=true, Reporter=rep);
             analyteLibPred = resolveAnalyteLibrary(obj.session, IncludeBuiltIn=true, IncludeCustom=true, FallbackToDefault=false, Reporter=rep);
+            if coordFrame == "dimensionless"
+                pArgPred = cfg.pList;
+                rArgPred = cfg.rList;
+                pairedPred = true;
+            else
+                pArgPred = cfg.pSamples;
+                rArgPred = cfg.rSamples;
+                pairedPred = false;
+            end
             loadPredArgs = { ...
                 "Recompute", true, ...
                 "Model", obj.session.model, ...
                 "Ri", obj.session.ri, ...
-                "PSamples", cfg.pSamples, "RSamples", cfg.rSamples, ...
+                "PSamples", pArgPred, "RSamples", rArgPred, ...
+                "PairedCoords", pairedPred, ...
                 "LambdaSamples", cfg.lambdaSamples, ...
                 "LambdaLaser", laserWl, ...
                 "StokesShiftLimits", [sMin, sMax], ...
@@ -1623,13 +1772,16 @@ classdef OptimizeController < handle
             end
         end
 
-        function bm = storedBasinMap(obj, baseMetric, metricVariant, sensitivity, pLimits, rLimits, minArea, connectivity, ratioLimit, logScale)
+        function bm = storedBasinMap(obj, baseMetric, metricVariant, sensitivity, pLimits, rLimits, minArea, connectivity, ratioLimit, logScale, coordFrame)
             % STOREDBASINMAP Basin map from seed initialisation if it matches the
-            % current metric, variant, sensitivity, watershed params, scale and bounds; [] otherwise.
+            % current metric, variant, sensitivity, watershed params, scale, frame and bounds; [] otherwise.
             bm = struct([]);
             stored = obj.getOptimizeState("basinMap");
             meta = obj.getOptimizeState("basinMapMeta");
             if isempty(stored) || ~isstruct(stored) || isempty(meta) || ~isstruct(meta)
+                return;
+            end
+            if nargin >= 11 && isfield(meta, "coordFrame") && string(meta.coordFrame) ~= string(coordFrame)
                 return;
             end
             % If basin map was loaded from db.Basins, allow cross-metric optimization reuse
@@ -1678,9 +1830,16 @@ classdef OptimizeController < handle
                 end
             end
             if isstruct(predData) && isfield(predData, "period") && isfield(predData, "radius") && ~isempty(predData.period)
+                lamW = 785;
+                if isfield(predData, "LaserWl") && ~isempty(predData.LaserWl) && isfinite(predData.LaserWl(1))
+                    lamW = double(predData.LaserWl(1));
+                end
+                [~, ~, ~, ~, detFrame] = detectSpatialGrid(double(predData.period(:)), double(predData.radius(:)), ...
+                    CoordFrame="auto", LambdaLaser=lamW);
                 obj.sendToHTML("DataBounds", struct( ...
                     "periodMin", min(predData.period), "periodMax", max(predData.period), ...
-                    "radiusMin", min(predData.radius), "radiusMax", max(predData.radius)));
+                    "radiusMin", min(predData.radius), "radiusMax", max(predData.radius), ...
+                    "coordFrame", char(detFrame)));
             end
         end
     end
@@ -1733,8 +1892,19 @@ classdef OptimizeController < handle
                 return;
             end
 
-            [allData, avgFieldName] = obj.extractPredForOptimize(baseMetric, metricVariant, ...
-                obj.safeNum(d, "laserWavelength", 785), false);
+            laserWl = obj.safeNum(d, "laserWavelength", 785);
+            coordFrame = lower(obj.safeStr(d, "coordFrame", "PR"));
+            if coordFrame ~= "dimensionless"
+                coordFrame = "PR";
+            end
+            obj.updateOptimizeState("coordFrame", coordFrame);
+            obj.updateOptimizeState("laserWavelength", laserWl);
+
+            [allData, avgFieldName] = obj.extractPredForOptimize(baseMetric, metricVariant, laserWl, false);
+
+            if ~obj.checkPredFrameCompatibility(allData, coordFrame, laserWl)
+                return;
+            end
 
             if ~isfield(allData, avgFieldName)
                 obj.sendError(sprintf("Metric '%s' (%s) not found in db.Pred.", baseMetric, metricVariant));
@@ -1746,15 +1916,22 @@ classdef OptimizeController < handle
             results.allData = allData;
             results.metricName = baseMetric;
             results.metricVariant = metricVariant;
-            if isfield(allData, "period")
-                results.pSamples = unique(allData.period(:)') * 1e-3;
+            if coordFrame == "dimensionless"
+                [~, uSamples, phiSamples] = detectSpatialGrid(double(allData.period(:)), double(allData.radius(:)), ...
+                    CoordFrame="dimensionless", LambdaLaser=laserWl);
+                results.pSamples = uSamples;
+                results.rSamples = phiSamples;
             else
-                results.pSamples = [];
-            end
-            if isfield(allData, "radius")
-                results.rSamples = unique(allData.radius(:)') * 1e-3;
-            else
-                results.rSamples = [];
+                if isfield(allData, "period")
+                    results.pSamples = unique(allData.period(:)') * 1e-3;
+                else
+                    results.pSamples = [];
+                end
+                if isfield(allData, "radius")
+                    results.rSamples = unique(allData.radius(:)') * 1e-3;
+                else
+                    results.rSamples = [];
+                end
             end
             if isfield(allData, "lambda") && ~isempty(allData.lambda)
                 lamVals = allData.lambda(1, :);
@@ -1783,7 +1960,8 @@ classdef OptimizeController < handle
             if ~isempty(ax) && isvalid(ax)
                 try
                     delete(allchild(ax));
-                    plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, [], [], [], false, [], LogScale=logScale);
+                    plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, [], [], [], false, [], ...
+                        LogScale=logScale, CoordFrame=coordFrame, LambdaLaser=laserWl);
                 catch ME_plot
                     fprintf("[OptimizeController] Visualization warning: %s\n", ME_plot.message);
                 end
@@ -1792,7 +1970,8 @@ classdef OptimizeController < handle
             if isfield(allData, "period") && isfield(allData, "radius") && ~isempty(allData.period)
                 obj.sendToHTML("DataBounds", struct( ...
                     "periodMin", min(allData.period), "periodMax", max(allData.period), ...
-                    "radiusMin", min(allData.radius), "radiusMax", max(allData.radius)));
+                    "radiusMin", min(allData.radius), "radiusMax", max(allData.radius), ...
+                    "coordFrame", char(coordFrame)));
             end
 
             obj.sendToHTML("PreviewComplete", struct("metric", baseMetric, "variant", metricVariant));
@@ -2129,6 +2308,60 @@ classdef OptimizeController < handle
             if isfield(s, f) && ~isempty(s.(f))
                 v = logical(s.(f));
             end
+        end
+
+        function [cf, lw] = resolveActiveCoordFrame(obj)
+            cf = "PR";
+            lw = 785;
+            storedCf = obj.getOptimizeState("coordFrame");
+            if ~isempty(storedCf) && string(storedCf) == "dimensionless"
+                cf = "dimensionless";
+            end
+            storedLw = obj.getOptimizeState("laserWavelength");
+            if ~isempty(storedLw) && isfinite(double(storedLw)) && double(storedLw) > 0
+                lw = double(storedLw);
+            end
+        end
+
+        function ok = checkPredFrameCompatibility(obj, predData, requestedFrame, laserWl)
+            ok = true;
+            if ~isstruct(predData) || ~isfield(predData, "period") || ~isfield(predData, "radius") ...
+                    || isempty(predData.period)
+                return;
+            end
+            pVec = double(predData.period(:));
+            rVec = double(predData.radius(:));
+            fin = isfinite(pVec) & isfinite(rVec);
+            if ~any(fin), return; end
+
+            lamData = laserWl;
+            if isfield(predData, "LaserWl") && ~isempty(predData.LaserWl) && isfinite(predData.LaserWl(1))
+                lamData = double(predData.LaserWl(1));
+            end
+            [isReqGrid, ~, ~, ~] = detectSpatialGrid(pVec(fin), rVec(fin), ...
+                CoordFrame=requestedFrame, LambdaLaser=laserWl);
+            if isReqGrid
+                return;
+            end
+
+            [~, ~, ~, ~, detFrame] = detectSpatialGrid(pVec(fin), rVec(fin), ...
+                CoordFrame="auto", LambdaLaser=lamData);
+            if detFrame == "dimensionless"
+                detDesc = sprintf("Dimensionless (P/lambda_L, D/P) at lambda_L = %.1f nm", lamData);
+            elseif detFrame == "PR"
+                detDesc = "Physical (P, r)";
+            else
+                detDesc = "scattered/ungridded points";
+            end
+            if requestedFrame == "dimensionless"
+                reqDesc = sprintf("Dimensionless (P/lambda_L, D/P) at lambda_L = %.1f nm", laserWl);
+            else
+                reqDesc = "Physical (P, r)";
+            end
+            msg = sprintf("Coordinate frame mismatch: db.Pred is in %s, but Optimize is set to %s. Go to Stage 4 (Predict) to generate predictions in %s, or switch Optimize's Working Coordinate Frame.", ...
+                detDesc, reqDesc, reqDesc);
+            obj.sendError(msg);
+            ok = false;
         end
 
         function clearUpdatingSeeds(obj)

@@ -336,8 +336,9 @@ function updateBranchInfo() {
     var el = document.getElementById("branchInfo");
     if (!el) return;
     if (!bi || !bi.n) { el.textContent = "No data in this branch."; return; }
+    var frameAxisNote = (bi.gridFrame === "dimensionless") ? "(D/P × P/λ_L)" : "(r × p)";
     var layout = bi.isGridded
-        ? "regular grid " + normalizeArray(bi.gridSize).join(" × ") + " (r × p)"
+        ? "regular grid " + normalizeArray(bi.gridSize).join(" × ") + " " + frameAxisNote
         : "scattered samples";
     el.innerHTML = bi.n.toLocaleString() + " rows · " + layout +
         "<br>p " + fmtRange(bi.pRange, "nm") + " · r " + fmtRange(bi.rRange, "nm") +
@@ -346,7 +347,9 @@ function updateBranchInfo() {
     if (row2d) {
         var sel = document.getElementById("interp2d");
         var optGrid = sel ? sel.querySelector('option[value="grid"]') : null;
-        if (bi.isGridded) {
+        var visFrame = getRadio("visCoordFrame", "PR");
+        var nativeMatch = bi.isGridded && (!bi.gridFrame || bi.gridFrame === visFrame);
+        if (nativeMatch) {
             if (!optGrid && sel) {
                 var o = document.createElement("option");
                 o.value = "grid";
@@ -366,6 +369,18 @@ function updateBranchInfo() {
     }
     onInterp2dChange();
     updateSliceRange();
+}
+
+function onVisCoordFrameChange() {
+    var frame = getRadio("visCoordFrame", "PR");
+    var resField = document.getElementById("spatialRes2dField");
+    if (resField) resField.style.display = (frame === "PR") ? "" : "none";
+    var m2lbl = document.getElementById("metric2dLabel");
+    if (m2lbl) m2lbl.innerHTML = (frame === "dimensionless")
+        ? "Metric on the (P/\u03bb<sub>L</sub>, D/P) plane"
+        : "Metric on the (p, r) plane";
+    updateBranchInfo();
+    updateRenderAvailability();
 }
 
 function onInterp2dChange() {
@@ -652,6 +667,7 @@ function updateRenderAvailability() {
     if (mode === "3d") {
         var b = getRadio("branch", "");
         var bi = branchInfo(b);
+        var visFrame3d = getRadio("visCoordFrame", "PR");
         if (!bi || !bi.n) {
             ok = false;
             reason = "Selected branch db." + (b || "?") + " is empty.";
@@ -664,6 +680,17 @@ function updateRenderAvailability() {
                 notice.classList.add("show");
             }
             reason = "3D volume requires regular grid (switch to db.Interp or db.Pred).";
+        } else if (bi.gridFrame && bi.gridFrame !== visFrame3d) {
+            ok = false;
+            var gridLabel = (bi.gridFrame === "dimensionless") ? "Dimensionless (P/\u03bb_L, D/P)" : "Physical (P, r)";
+            var reqLabel = (visFrame3d === "dimensionless") ? "Dimensionless (P/\u03bb_L, D/P)" : "Physical (P, r)";
+            if (notice) {
+                notice.innerHTML = "<strong>Coordinate frame mismatch:</strong> <code>db." + b + "</code> is gridded in <strong>" +
+                    gridLabel + "</strong>, while 3D View is set to <strong>" + reqLabel + "</strong>.<br>" +
+                    "Switch the Coordinate Frame toggle above to <strong>" + gridLabel + "</strong>.";
+                notice.classList.add("show");
+            }
+            reason = "Switch Coordinate Frame to " + gridLabel + " to render 3D volume.";
         } else if (!normalizeArray(bi.spectralFields).length) {
             ok = false;
             if (notice) {
@@ -932,6 +959,7 @@ function collectConfig() {
         var sel = val("metric2d");
         cfg.metricKind = sel.split(":")[0];
         cfg.metric = sel.substring(sel.indexOf(":") + 1);
+        cfg.coordFrame = getRadio("visCoordFrame", "PR");
         cfg.sliceShift = numOr("sliceShift", 1000);
         cfg.laserWavelength = numOr("laser2d", 785);
         cfg.renderMethod = val("interp2d");
@@ -944,6 +972,8 @@ function collectConfig() {
         cfg.showSimPoints = chk("showSim2d");
         cfg.showOptima = chk("showOptima2d");
     } else {
+        cfg.coordFrame = getRadio("visCoordFrame", "PR");
+        cfg.laserWavelength = numOr("laser2d", (VIS.info && VIS.info.laserWl) ? VIS.info.laserWl : 785);
         cfg.metric = val("metric3d");
         cfg.logScale = chk("log3d");
         cfg.showSimColumns = chk("showSim3d");
@@ -1103,6 +1133,10 @@ document.addEventListener("DOMContentLoaded", function() {
     document.querySelectorAll('input[name="visMode"], input[name="branch"], input[name="source1d"], input[name="simDataset"]').forEach(function(el) {
         el.addEventListener("change", onControlChange);
     });
+    document.querySelectorAll('input[name="visCoordFrame"]').forEach(function(el) {
+        el.addEventListener("change", onVisCoordFrameChange);
+    });
+    onVisCoordFrameChange();
     var optSel = document.getElementById("optima1d");
     if (optSel) {
         optSel.addEventListener("change", function() {
@@ -1230,6 +1264,13 @@ document.addEventListener("DOMContentLoaded", function() {
                     <input type="radio" name="branch" id="branchPred" value="Pred"><label for="branchPred">Pred <span class="seg-count" id="countPred"></span></label>
                 </div>
                 <div class="info-line" id="branchInfo">Waiting for database…</div>
+                <div class="field" id="visCoordFrameRow" style="margin-top:8px;">
+                    <label class="lbl">Coordinate Frame</label>
+                    <div class="segmented" role="radiogroup" aria-label="Coordinate frame">
+                        <input type="radio" name="visCoordFrame" id="visFramePR" value="PR" checked><label for="visFramePR">Physical (P, r)</label>
+                        <input type="radio" name="visCoordFrame" id="visFrameDim" value="dimensionless"><label for="visFrameDim">Dimensionless (P/λ<sub>L</sub>, D/P)</label>
+                    </div>
+                </div>
                 <div class="notice" id="notice3d" role="status"></div>
             </section>
 
@@ -1351,7 +1392,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 <section class="section" aria-labelledby="m2dTitle">
                     <h2 class="section-title" id="m2dTitle">Metric</h2>
                     <div class="field">
-                        <label class="lbl" for="metric2d">Metric on the (p, r) plane</label>
+                        <label class="lbl" id="metric2dLabel" for="metric2d">Metric on the (p, r) plane</label>
                         <select id="metric2d"></select>
                     </div>
                     <div id="sliceRow" style="display:none; margin-bottom:8px;">
@@ -1388,12 +1429,12 @@ document.addEventListener("DOMContentLoaded", function() {
                         </select>
                     </div>
                     <div class="field-row" id="gridRes2dRow">
-                        <div class="field">
+                        <div class="field" id="spatialRes2dField">
                             <label class="lbl" for="spatialRes2d">Spatial resolution (nm)</label>
                             <input type="number" id="spatialRes2d" value="2" step="0.5" min="0.1" max="100">
                         </div>
                         <div class="field">
-                            <label class="lbl" for="rasterSize2d">Raster points (p × r)</label>
+                            <label class="lbl" for="rasterSize2d">Raster points (X × Y)</label>
                             <input type="number" id="rasterSize2d" placeholder="auto" step="50" min="50" max="2000">
                         </div>
                     </div>

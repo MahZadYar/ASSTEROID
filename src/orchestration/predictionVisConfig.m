@@ -34,6 +34,11 @@ arguments
     options.StokesShiftLimits     (1,2) double = [100, 4200]
     options.Resolution            (1,1) double {mustBePositive} = 0.75
     options.StokesShiftResolution (1,1) double {mustBePositive} = 2
+    options.CoordFrame            (1,1) string {mustBeMember(options.CoordFrame, ["PR", "dimensionless"])} = "PR"
+    options.PLamLimits            (1,2) double {mustBePositive} = [0.70, 1.78]
+    options.DPLimits              (1,2) double {mustBePositive} = [0.19, 0.98]
+    options.NumPLam               (1,1) double {mustBePositive, mustBeInteger} = 240
+    options.NumDP                 (1,1) double {mustBePositive, mustBeInteger} = 180
 
     %% Metrics window (independent of spectral grid)
     options.LinkMetricsToGrid     (1,1) logical = true
@@ -68,7 +73,12 @@ end
         StokesShiftLimits     = options.StokesShiftLimits, ...
         Resolution            = options.Resolution, ...
         StokesShiftResolution = options.StokesShiftResolution, ...
-        OutputUnit            = "um");
+        OutputUnit            = "um", ...
+        CoordFrame            = options.CoordFrame, ...
+        PLamLimits            = options.PLamLimits, ...
+        DPLimits              = options.DPLimits, ...
+        NumPLam               = options.NumPLam, ...
+        NumDP                 = options.NumDP);
 
     %% Normalise metric names
     metrics = normalizeMetricNames(options.Metrics);
@@ -91,14 +101,23 @@ end
     cfg.predictionFile = predictionFile;
 
     % Grid (in µm, ready for model consumption)
+    cfg.coordFrame    = grid.coordFrame;
     cfg.pSamples      = grid.pSamples;
     cfg.rSamples      = grid.rSamples;
     cfg.lambdaSamples = grid.lambdaSamples;
+    cfg.pList         = grid.pList;
+    cfg.rList         = grid.rList;
+    cfg.pLamSamples   = grid.pLamSamples;
+    cfg.dpSamples     = grid.dpSamples;
 
     % Physical parameters (nm, for display and metadata)
     cfg.lambdaLaser           = options.LambdaLaser;
-    cfg.pLimits               = options.PLimits;
-    cfg.rLimits               = options.RLimits;
+    cfg.pLimits               = grid.pLimits;
+    cfg.rLimits               = grid.rLimits;
+    cfg.pLamLimits            = options.PLamLimits;
+    cfg.dpLimits              = options.DPLimits;
+    cfg.numPLam               = options.NumPLam;
+    cfg.numDP                 = options.NumDP;
     cfg.stokesShiftLimits     = options.StokesShiftLimits;
     cfg.resolution            = options.Resolution;
     cfg.stokesShiftResolution = options.StokesShiftResolution;

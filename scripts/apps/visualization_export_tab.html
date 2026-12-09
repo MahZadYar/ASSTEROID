@@ -272,11 +272,18 @@ function collectPredictConfig() {
     return {
         dataSource: getDataSource(),
         predictionTarget: getPredictionTarget(),
+        coordFrame: getPredictCoordFrame(),
         laserWavelength: numOr("laserWavelength", 785),
         periodMin: numOr("periodMin", 400),
         periodMax: numOr("periodMax", 1400),
         radiusMin: numOr("radiusMin", 50),
         radiusMax: numOr("radiusMax", 700),
+        pLamMin: numOr("pLamMin", 0.70),
+        pLamMax: numOr("pLamMax", 1.78),
+        dpMin: numOr("dpMin", 0.19),
+        dpMax: numOr("dpMax", 0.98),
+        numPLam: Math.max(2, Math.round(numOr("numPLam", 240))),
+        numDP: Math.max(2, Math.round(numOr("numDP", 180))),
         stokesShiftMin: numOr("stokesShiftMin", 100),
         stokesShiftMax: numOr("stokesShiftMax", 4200),
         spatialResolution: numOr("spatialResolution", 1),
@@ -295,6 +302,44 @@ function collectPredictConfig() {
         selectedFields: selectedFields,
         analyteKeys: analyteKeys
     };
+}
+
+function getPredictCoordFrame() {
+    var radios = document.getElementsByName("predictCoordFrameGroup");
+    for (var i = 0; i < radios.length; i++) {
+        if (radios[i].checked) return radios[i].value;
+    }
+    return "PR";
+}
+
+function togglePredictCoordFrame() {
+    var frame = getPredictCoordFrame();
+    var prEl = document.getElementById("gridPRFields");
+    var dimEl = document.getElementById("gridDimFields");
+    if (prEl) prEl.style.display = (frame === "PR") ? "" : "none";
+    if (dimEl) dimEl.style.display = (frame === "dimensionless") ? "" : "none";
+    updatePredDimPreviewHint();
+}
+
+function updatePredDimPreviewHint() {
+    var hint = document.getElementById("predDimPreviewHint");
+    if (!hint) return;
+    var lamL = numOr("laserWavelength", 785);
+    var uMin = numOr("pLamMin", 0.70);
+    var uMax = numOr("pLamMax", 1.78);
+    var phiMin = numOr("dpMin", 0.19);
+    var phiMax = numOr("dpMax", 0.98);
+    var nU = Math.max(2, Math.round(numOr("numPLam", 240)));
+    var nPhi = Math.max(2, Math.round(numOr("numDP", 180)));
+    var pMinNm = uMin * lamL;
+    var pMaxNm = uMax * lamL;
+    var rMinNm = 0.5 * phiMin * pMinNm;
+    var rMaxNm = 0.5 * phiMax * pMaxNm;
+    var total = nU * nPhi;
+    hint.textContent = "Equiv. physical span at \u03bb_L=" + lamL.toFixed(1) + " nm: P \u2208 [" +
+        pMinNm.toFixed(1) + ", " + pMaxNm.toFixed(1) + "] nm, r \u2208 [" +
+        rMinNm.toFixed(1) + ", " + rMaxNm.toFixed(1) + "] nm (" +
+        nU + " \u00d7 " + nPhi + " = " + total.toLocaleString() + " valid geometries).";
 }
 
 function toggleSpectralStorageMode() {
@@ -387,9 +432,28 @@ function predictInterpolate() {
             return;
         }
     }
-    if (cfg.stokesShiftResolution <= 0 || cfg.spatialResolution <= 0) {
-        alert("Both spatial and spectral resolutions must be > 0.");
+    if (cfg.stokesShiftResolution <= 0) {
+        alert("Spectral resolution must be > 0.");
         return;
+    }
+    if (cfg.predictionTarget === "grid") {
+        if (cfg.coordFrame === "dimensionless") {
+            if (cfg.pLamMin <= 0 || cfg.pLamMin >= cfg.pLamMax) {
+                alert("P/\u03bb_L max must exceed min (> 0).");
+                return;
+            }
+            if (cfg.dpMin <= 0 || cfg.dpMin >= cfg.dpMax || cfg.dpMax >= 1) {
+                alert("Packing Factor D/P bounds must satisfy 0 < min < max < 1.");
+                return;
+            }
+            if (cfg.numPLam < 2 || cfg.numDP < 2) {
+                alert("Point counts for P/\u03bb_L and D/P must each be at least 2.");
+                return;
+            }
+        } else if (cfg.spatialResolution <= 0) {
+            alert("Spatial resolution must be > 0.");
+            return;
+        }
     }
     enableButtons(false);
     clearLog();
@@ -679,6 +743,7 @@ function updatePredictMetricsFromDb(d) {
 document.addEventListener("DOMContentLoaded", function() {
     toggleDataSource();
     togglePredictionTarget();
+    togglePredictCoordFrame();
     toggleSpectralStorageMode();
 });
 </script>
@@ -796,7 +861,7 @@ document.addEventListener("DOMContentLoaded", function() {
                             <div class="field-row">
                                 <div class="field">
                                     <label>Laser λ (nm)</label>
-                                    <input type="number" id="laserWavelength" value="785" step="0.1">
+                                    <input type="number" id="laserWavelength" value="785" step="0.1" oninput="updatePredDimPreviewHint()">
                                 </div>
                                 <div class="field">
                                     <label>Stokes Resolution (cm⁻¹)</label>
@@ -838,6 +903,20 @@ document.addEventListener("DOMContentLoaded", function() {
                                 </div>
                             </div>
                             <div id="gridDefinitionBlock">
+                            <div class="field">
+                                <label>Coordinate Frame</label>
+                                <div style="display:flex; gap:12px; padding:4px 0;">
+                                    <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
+                                        <input type="radio" name="predictCoordFrameGroup" value="PR" checked onchange="togglePredictCoordFrame()">
+                                        Physical (P, r)
+                                    </label>
+                                    <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
+                                        <input type="radio" name="predictCoordFrameGroup" value="dimensionless" onchange="togglePredictCoordFrame()">
+                                        Dimensionless (P/λ<sub>L</sub>, D/P)
+                                    </label>
+                                </div>
+                            </div>
+                            <div id="gridPRFields">
                             <div class="field-row">
                                 <div class="field">
                                     <label>Spatial Res (nm)</label>
@@ -863,6 +942,40 @@ document.addEventListener("DOMContentLoaded", function() {
                                     <label>Radius Max (nm)</label>
                                     <input type="number" id="radiusMax" value="700" step="1">
                                 </div>
+                            </div>
+                            </div>
+                            <div id="gridDimFields" style="display:none;">
+                            <div class="field-row">
+                                <div class="field">
+                                    <label>Laser-Scaled Period P/λ<sub>L</sub> Min</label>
+                                    <input type="number" id="pLamMin" value="0.70" step="0.01" min="0.05" oninput="updatePredDimPreviewHint()">
+                                </div>
+                                <div class="field">
+                                    <label>Laser-Scaled Period P/λ<sub>L</sub> Max</label>
+                                    <input type="number" id="pLamMax" value="1.78" step="0.01" min="0.05" oninput="updatePredDimPreviewHint()">
+                                </div>
+                            </div>
+                            <div class="field-row">
+                                <div class="field">
+                                    <label>Packing Factor D/P Min</label>
+                                    <input type="number" id="dpMin" value="0.19" step="0.01" min="0.01" max="0.99" oninput="updatePredDimPreviewHint()">
+                                </div>
+                                <div class="field">
+                                    <label>Packing Factor D/P Max</label>
+                                    <input type="number" id="dpMax" value="0.98" step="0.01" min="0.02" max="0.999" oninput="updatePredDimPreviewHint()">
+                                </div>
+                            </div>
+                            <div class="field-row">
+                                <div class="field">
+                                    <label>P/λ<sub>L</sub> Points</label>
+                                    <input type="number" id="numPLam" value="240" step="10" min="2" oninput="updatePredDimPreviewHint()">
+                                </div>
+                                <div class="field">
+                                    <label>D/P Points</label>
+                                    <input type="number" id="numDP" value="180" step="10" min="2" oninput="updatePredDimPreviewHint()">
+                                </div>
+                            </div>
+                            <p class="hint" id="predDimPreviewHint"></p>
                             </div>
                             </div>
                             <p class="hint">Saved Optima mode ignores period/radius limits and uses rows from db.Optima; spectral settings still apply.</p>

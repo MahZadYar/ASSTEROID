@@ -37,7 +37,7 @@ opts = struct('ChunkSize', 200000, 'Verbose', true, 'LaserWavelength', [], ...
     'AnalyteSpectrum', struct(), 'AnalyteLibrary', struct([]), ...
     'InterpResolution', 1, 'BatchSize', 2000, ...
     'ProgressFcn', [], 'ExecutionEnvironment', "auto", 'MiniBatchSize', 32768, ...
-    'StoreSpectra', true);
+    'StoreSpectra', true, 'PairedCoords', false);
 if mod(numel(varargin), 2) ~= 0
     error('predict_dense_spectrum:Args', 'Name-value pairs expected.');
 end
@@ -54,9 +54,19 @@ pVec = double(pVec(:)');
 rVec = double(rVec(:)');
 lambdaVec = double(lambdaVec(:)');
 lambdaVecUm = lambdaVec; % expect caller to supply micrometers
+Nlambda = numel(lambdaVec);
 
-[Nr, Np, Nlambda] = deal(numel(rVec), numel(pVec), numel(lambdaVec));
-[Pg, Rg] = meshgrid(pVec, rVec);
+if logical(opts.PairedCoords)
+    if numel(pVec) ~= numel(rVec)
+        error('predict_dense_spectrum:PairedSizeMismatch', ...
+            'When PairedCoords=true, pVec (%d) and rVec (%d) must have equal length.', ...
+            numel(pVec), numel(rVec));
+    end
+    Pg = pVec(:);
+    Rg = rVec(:);
+else
+    [Pg, Rg] = meshgrid(pVec, rVec);
+end
 invalidMask = Rg >= (Pg / 2);
 validMask = ~invalidMask;
 hasValid = any(validMask(:));

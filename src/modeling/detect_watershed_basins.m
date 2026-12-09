@@ -82,6 +82,8 @@ function [candidateTable, basinMap] = detect_watershed_basins(metricGrid, pSampl
         options.Connectivity (1,1) double {mustBeMember(options.Connectivity, [4, 8])} = 8
         options.LogScale (1,1) logical = false
         options.AxisToNm (1,1) double {mustBePositive} = 1e3
+        options.CoordFrame (1,1) string {mustBeMember(options.CoordFrame, ["PR", "dimensionless"])} = "PR"
+        options.LambdaLaser (1,1) double {mustBePositive} = 785
     end
 
     [nR, nP] = size(metricGrid);
@@ -96,13 +98,18 @@ function [candidateTable, basinMap] = detect_watershed_basins(metricGrid, pSampl
     basinMap = localEmptyMap(metricGrid, pSamples, rSamples, options);
 
     %% Domain mask: finite values within the r/p ratio window
+    isDim = (options.CoordFrame == "dimensionless");
     [pMesh, rMesh] = meshgrid(pSamples, rSamples);
     validMask = isfinite(metricGrid);
     ratioLo = options.RatioLimit(1);
     ratioHi = options.RatioLimit(2);
     if ratioHi <= 0, ratioHi = Inf; end
     if ratioLo > 0 || isfinite(ratioHi)
-        ratioGrid = rMesh ./ pMesh;
+        if isDim
+            ratioGrid = 0.5 * rMesh;  % rMesh holds D/P; r/P = 0.5 * (D/P)
+        else
+            ratioGrid = rMesh ./ pMesh;
+        end
         validMask = validMask & ratioGrid >= ratioLo & ratioGrid <= ratioHi;
     end
     workGrid = metricGrid;
@@ -213,34 +220,88 @@ function [candidateTable, basinMap] = detect_watershed_basins(metricGrid, pSampl
     nKeep = min(numel(rows), options.MaxBasins);
     rows = rows(1:nKeep);
 
-    %% Outline polygons (nm) for display
-    polygons = repmat(struct("BasinId", 0, "P_nm", [], "R_nm", []), nKeep, 1);
-    pAxisNm = pSamples * options.AxisToNm;
-    rAxisNm = rSamples * options.AxisToNm;
-    for i = 1:nKeep
-        bw = territory == rows(i).BasinId;
-        B = bwboundaries(bw, conn, "noholes");
-        polygons(i).BasinId = rows(i).BasinId;
-        if isempty(B)
-            continue;
+    %% Outline polygons for display (and physical nm for storage)
+    if isDim
+        lamNm = options.LambdaLaser;
+        lamUm = lamNm * 1e-3;
+        polygons = repmat(struct("BasinId", 0, "P_nm", [], "R_nm", [], "U", [], "Phi", []), nKeep, 1);
+        for i = 1:nKeep
+            bw = territory == rows(i).BasinId;
+            B = bwboundaries(bw, conn, "noholes");
+            polygons(i).BasinId = rows(i).BasinId;
+            if isempty(B)
+                continue;
+            end
+            [~, longest] = max(cellfun(@(b) size(b, 1), B));
+            b = B{longest};
+            uPoly = pSamples(b(:, 2));
+            phiPoly = rSamples(b(:, 1));
+            pPolyNm = uPoly * lamNm;
+            rPolyNm = 0.5 * phiPoly .* pPolyNm;
+            polygons(i).U = uPoly(:)';
+            polygons(i).Phi = phiPoly(:)';
+            polygons(i).P_nm = pPolyNm(:)';
+            polygons(i).R_nm = rPolyNm(:)';
         end
-        [~, longest] = max(cellfun(@(b) size(b, 1), B));
-        b = B{longest};
-        polygons(i).P_nm = pAxisNm(b(:, 2));
-        polygons(i).R_nm = rAxisNm(b(:, 1));
-    end
 
-    %% Assemble outputs
-    pCol = [rows.P]';
-    rCol = [rows.R]';
-    candidateTable = table( ...
-        (1:nKeep)', pCol, rCol, rCol ./ pCol, [rows.Value]', ...
-        localBasinTags(nKeep), [rows.BasinId]', [rows.Area]', ...
-        [rows.Saddle]', [rows.Depth]', [rows.PeakOnEdge]', ...
-        [rows.PMin]', [rows.PMax]', [rows.RMin]', [rows.RMax]', ...
-        'VariableNames', {'CandidateIndex', 'P_um', 'R_um', 'Ratio', 'GridValue', ...
-        'Tag', 'BasinId', 'BasinArea', 'Saddle', 'Depth', 'PeakOnEdge', ...
-        'PMin_um', 'PMax_um', 'RMin_um', 'RMax_um'});
+        uCol = [rows.P]';
+        phiCol = [rows.R]';
+        pCol = uCol * lamUm;
+        rCol = 0.5 * phiCol .* pCol;
+        uMinCol = [rows.PMin]';
+        uMaxCol = [rows.PMax]';
+        phiMinCol = [rows.RMin]';
+        phiMaxCol = [rows.RMax]';
+        pMinPhys = uMinCol * lamUm;
+        pMaxPhys = uMaxCol * lamUm;
+        rMinPhys = 0.5 * phiMinCol .* pMinPhys;
+        rMaxPhys = 0.5 * phiMaxCol .* pMaxPhys;
+
+        candidateTable = table( ...
+            (1:nKeep)', pCol, rCol, 0.5 * phiCol, [rows.Value]', ...
+            localBasinTags(nKeep), [rows.BasinId]', [rows.Area]', ...
+            [rows.Saddle]', [rows.Depth]', [rows.PeakOnEdge]', ...
+            pMinPhys, pMaxPhys, rMinPhys, rMaxPhys, ...
+            'VariableNames', {'CandidateIndex', 'P_um', 'R_um', 'Ratio', 'GridValue', ...
+            'Tag', 'BasinId', 'BasinArea', 'Saddle', 'Depth', 'PeakOnEdge', ...
+            'PMin_um', 'PMax_um', 'RMin_um', 'RMax_um'});
+
+        basinMap.coordFrame = "dimensionless";
+        basinMap.lambdaLaser = lamNm;
+        basinMap.uAxis = pSamples;
+        basinMap.phiAxis = rSamples;
+        basinMap.pAxis = pSamples * lamUm;
+        basinMap.pAxis_nm = pSamples * lamNm;
+        basinMap.rAxis = rSamples;
+        basinMap.rAxis_nm = rSamples;
+    else
+        polygons = repmat(struct("BasinId", 0, "P_nm", [], "R_nm", []), nKeep, 1);
+        pAxisNm = pSamples * options.AxisToNm;
+        rAxisNm = rSamples * options.AxisToNm;
+        for i = 1:nKeep
+            bw = territory == rows(i).BasinId;
+            B = bwboundaries(bw, conn, "noholes");
+            polygons(i).BasinId = rows(i).BasinId;
+            if isempty(B)
+                continue;
+            end
+            [~, longest] = max(cellfun(@(b) size(b, 1), B));
+            b = B{longest};
+            polygons(i).P_nm = pAxisNm(b(:, 2));
+            polygons(i).R_nm = rAxisNm(b(:, 1));
+        end
+
+        pCol = [rows.P]';
+        rCol = [rows.R]';
+        candidateTable = table( ...
+            (1:nKeep)', pCol, rCol, rCol ./ pCol, [rows.Value]', ...
+            localBasinTags(nKeep), [rows.BasinId]', [rows.Area]', ...
+            [rows.Saddle]', [rows.Depth]', [rows.PeakOnEdge]', ...
+            [rows.PMin]', [rows.PMax]', [rows.RMin]', [rows.RMax]', ...
+            'VariableNames', {'CandidateIndex', 'P_um', 'R_um', 'Ratio', 'GridValue', ...
+            'Tag', 'BasinId', 'BasinArea', 'Saddle', 'Depth', 'PeakOnEdge', ...
+            'PMin_um', 'PMax_um', 'RMin_um', 'RMax_um'});
+    end
 
     basinMap.labels = uint32(territory);
     basinMap.basinIds = [rows.BasinId]';
@@ -272,14 +333,26 @@ function m = localEmptyMap(metricGrid, pSamples, rSamples, options)
     m = struct();
     m.labels = zeros(size(metricGrid), "uint32");
     m.values = metricGrid;
-    m.pAxis = pSamples;
-    m.rAxis = rSamples;
-    m.pAxis_nm = pSamples * options.AxisToNm;
-    m.rAxis_nm = rSamples * options.AxisToNm;
+    m.coordFrame = options.CoordFrame;
+    if options.CoordFrame == "dimensionless"
+        m.lambdaLaser = options.LambdaLaser;
+        m.uAxis = pSamples;
+        m.phiAxis = rSamples;
+        m.pAxis = pSamples * (options.LambdaLaser * 1e-3);
+        m.pAxis_nm = pSamples * options.LambdaLaser;
+        m.rAxis = rSamples;
+        m.rAxis_nm = rSamples;
+        m.polygons = struct("BasinId", {}, "P_nm", {}, "R_nm", {}, "U", {}, "Phi", {});
+    else
+        m.pAxis = pSamples;
+        m.rAxis = rSamples;
+        m.pAxis_nm = pSamples * options.AxisToNm;
+        m.rAxis_nm = rSamples * options.AxisToNm;
+        m.polygons = struct("BasinId", {}, "P_nm", {}, "R_nm", {});
+    end
     m.basinIds = zeros(0, 1);
     m.peakValue = zeros(0, 1);
     m.saddle = zeros(0, 1);
-    m.polygons = struct("BasinId", {}, "P_nm", {}, "R_nm", {});
     m.sensitivity = options.Sensitivity;
     m.hThreshold = NaN;
     m.connectivity = options.Connectivity;

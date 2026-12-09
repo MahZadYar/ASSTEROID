@@ -47,7 +47,9 @@ function [volume, pGrid, rGrid, lambdaGrid] = reshapeSoAToVolume(allData, metric
         'UnitConversion', 'none', ...
         'FillValue', NaN, ...
         'Interpolate', false, ...
-        'InterpMethod', 'natural' ...
+        'InterpMethod', 'natural', ...
+        'CoordFrame', 'PR', ...
+        'LaserWavelength', 785 ...
     );
     opts = parseNameValue(opts, varargin{:});
 
@@ -126,6 +128,69 @@ function [volume, pGrid, rGrid, lambdaGrid] = reshapeSoAToVolume(allData, metric
             lambdaGrid = lambdaGrid * 1e6;
         case 'none'
             % Keep as-is
+    end
+
+    % Coordinate frame handling: PR (default) vs Static Laser Frame (P/lambda_L, D/P)
+    coordFrame = lower(string(opts.CoordFrame));
+    if coordFrame == "dimensionless"
+        lamL = double(opts.LaserWavelength);
+        if ~(isfinite(lamL) && lamL > 0), lamL = 785; end
+        if max(period) < 10
+            % Inputs already in um
+            lamL = lamL * 1e-3;
+        end
+        xCoord = period ./ lamL;        % u = P / lambda_L
+        yCoord = 2 .* radius ./ period; % phi = D / P
+
+        [isDimGrid, uUnique, phiUnique, linDim] = detectSpatialGrid(period, radius, ...
+            CoordFrame="dimensionless", LambdaLaser=lamL);
+        if isDimGrid && ~opts.Interpolate
+            Np = numel(uUnique);
+            Nr = numel(phiUnique);
+            pGrid = uUnique(:)';
+            rGrid = phiUnique(:)';
+            if isSpectral
+                volume = opts.FillValue * ones(Nr, Np, Nlambda);
+                lin3 = linDim(:) + (0:(Nlambda - 1)) * (Nr * Np);
+                volume(lin3) = metricData;
+            else
+                volume = opts.FillValue * ones(Nr, Np);
+                volume(linDim) = metricData;
+            end
+            fprintf('Reshaped SoA to dimensionless volume: %d × %d × %d\n', Nr, Np, Nlambda);
+            return;
+        end
+
+        % Scattered fallback in (u, phi) space
+        uUnique = unique(round(xCoord, 9));
+        phiUnique = unique(round(yCoord, 9));
+        pGrid = uUnique(:)';
+        rGrid = phiUnique(:)';
+        Np = numel(pGrid);
+        Nr = numel(rGrid);
+        [Ug, Phig] = meshgrid(pGrid, rGrid);
+        if isSpectral
+            volume = opts.FillValue * ones(Nr, Np, Nlambda);
+            for k = 1:Nlambda
+                sliceData = metricData(:, k);
+                validMask = ~isnan(sliceData);
+                if nnz(validMask) >= 3
+                    F = scatteredInterpolant(xCoord(validMask), yCoord(validMask), ...
+                        sliceData(validMask), opts.InterpMethod, 'none');
+                    volume(:, :, k) = F(Ug, Phig);
+                end
+            end
+        else
+            volume = opts.FillValue * ones(Nr, Np);
+            validMask = ~isnan(metricData);
+            if nnz(validMask) >= 3
+                F = scatteredInterpolant(xCoord(validMask), yCoord(validMask), ...
+                    metricData(validMask), opts.InterpMethod, 'none');
+                volume = F(Ug, Phig);
+            end
+        end
+        fprintf('Reshaped SoA to dimensionless volume (scattered): %d × %d × %d\n', Nr, Np, Nlambda);
+        return;
     end
 
     % Get unique grid values and exact mapping indices

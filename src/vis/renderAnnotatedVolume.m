@@ -59,6 +59,8 @@ function hVol = renderAnnotatedVolume(viewer, volData, pVec, rVec, lambdaVec, op
         options.OverlayAlpha (1,1) double {mustBeInRange(options.OverlayAlpha, 0, 1)} = 0.25
         options.AxisLabels (1,3) string = ["Lattice Period", "Particle Radius", "Wavelength"]
         options.AxisSymbols (1,3) string = ["p", "r", "λ"]
+        options.AxisUnits (1,3) string = ["nm", "nm", "nm"]
+        options.NormalizeAspect (1,1) logical = false
         options.FlipLambda (1,1) logical = true
         options.AlphaCurve (1,1) string {mustBeMember(options.AlphaCurve, ["power", "log", "linear", "sigmoid", "exponential"])} = "power"
         options.AlphaGamma (1,1) double {mustBePositive} = 1.5
@@ -101,11 +103,18 @@ function hVol = renderAnnotatedVolume(viewer, volData, pVec, rVec, lambdaVec, op
     end
     aMap = computeVolumeAlphaMap(options.AlphaCurve, options.AlphaGamma, options.AlphaMax, nLevels);
 
-    %% Physical voxel spacing (nm). Voxel centres sit at intrinsic 1..N,
-    %  so the span between first and last centre equals the data range.
-    lx = pVec(end) - pVec(1);
-    ly = rVec(end) - rVec(1);
-    lzAbs = lambdaVec(end) - lambdaVec(1);
+    %% World voxel spacing. Voxel centres sit at intrinsic 1..N,
+    %  so the span between first and last centre equals the world length.
+    if options.NormalizeAspect
+        targetSpan = 100;
+        lx = targetSpan;
+        ly = targetSpan;
+        lzAbs = targetSpan;
+    else
+        lx = pVec(end) - pVec(1);
+        ly = rVec(end) - rVec(1);
+        lzAbs = lambdaVec(end) - lambdaVec(1);
+    end
     sx = lx / (Np - 1);
     sy = ly / (Nr - 1);
     sz = lzAbs / (Nl - 1);
@@ -147,8 +156,12 @@ function hVol = renderAnnotatedVolume(viewer, volData, pVec, rVec, lambdaVec, op
     %% Viewer styling (as legacy volumeVisualizer)
     viewer.Lighting = "off";
     viewer.Box = "off";
-    viewer.ScaleBar = "on";
-    viewer.ScaleBarStyle = "measure";
+    if options.NormalizeAspect
+        viewer.ScaleBar = "off";
+    else
+        viewer.ScaleBar = "on";
+        viewer.ScaleBarStyle = "measure";
+    end
     viewer.BackgroundColor = "black";
     viewer.BackgroundGradient = "off";
     viewer.SpatialUnits = "nm";
@@ -162,6 +175,7 @@ function hVol = renderAnnotatedVolume(viewer, volData, pVec, rVec, lambdaVec, op
     ez = origin + [0 0 lz];
     sym = options.AxisSymbols;
     lbl = options.AxisLabels;
+    unt = options.AxisUnits;
 
     xAxis = images.ui.graphics.roi.Line(Position=[origin; ex]);
     xAxis.Label = char(lbl(1));
@@ -171,14 +185,16 @@ function hVol = renderAnnotatedVolume(viewer, volData, pVec, rVec, lambdaVec, op
     zAxis.Label = char(lbl(3));
 
     pOrig = images.ui.graphics.roi.Point(Position=origin);
-    pOrig.Label = sprintf('%s = %0.0f nm\n%s = %0.0f nm\n%s = %0.0f nm', ...
-        sym(1), pVec(1), sym(2), rVec(1), sym(3), lambdaVec(1));
+    pOrig.Label = sprintf('%s\n%s\n%s', ...
+        localFormatAxisVal(sym(1), pVec(1), unt(1)), ...
+        localFormatAxisVal(sym(2), rVec(1), unt(2)), ...
+        localFormatAxisVal(sym(3), lambdaVec(1), unt(3)));
     pX = images.ui.graphics.roi.Point(Position=ex);
-    pX.Label = sprintf('%s = %0.0f nm', sym(1), pVec(end));
+    pX.Label = localFormatAxisVal(sym(1), pVec(end), unt(1));
     pY = images.ui.graphics.roi.Point(Position=ey);
-    pY.Label = sprintf('%s = %0.0f nm', sym(2), rVec(end));
+    pY.Label = localFormatAxisVal(sym(2), rVec(end), unt(2));
     pZ = images.ui.graphics.roi.Point(Position=ez);
-    pZ.Label = sprintf('%s = %0.0f nm', sym(3), lambdaVec(end));
+    pZ.Label = localFormatAxisVal(sym(3), lambdaVec(end), unt(3));
 
     annotations = [xAxis yAxis zAxis pOrig pX pY pZ];
 
@@ -214,6 +230,14 @@ function localClearViewer(viewer)
             delete(kids(k));
         catch
         end
+    end
+end
+
+function s = localFormatAxisVal(symName, val, unitStr)
+    if strlength(unitStr) == 0
+        s = sprintf('%s = %.2f', symName, val);
+    else
+        s = sprintf('%s = %0.0f %s', symName, val, unitStr);
     end
 end
 

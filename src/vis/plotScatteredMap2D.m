@@ -58,6 +58,8 @@ function info = plotScatteredMap2D(ax, p, r, v, options)
         options.OptimaR (:,1) double = []
         options.RasterSize (1,1) double {mustBePositive, mustBeInteger} = 300
         options.SpatialResolution double = NaN
+        options.XLabel (1,1) string = "Period (nm)"
+        options.YLabel (1,1) string = "Radius (nm)"
     end
 
     if numel(p) ~= numel(r) || numel(p) ~= numel(v)
@@ -213,8 +215,8 @@ function info = plotScatteredMap2D(ax, p, r, v, options)
     end
     hold(ax, "off");
 
-    xlabel(ax, "Period (nm)", "Color", [248, 248, 248]/255, "FontWeight", "bold");
-    ylabel(ax, "Radius (nm)", "Color", [248, 248, 248]/255, "FontWeight", "bold");
+    xlabel(ax, options.XLabel, "Color", [248, 248, 248]/255, "FontWeight", "bold");
+    ylabel(ax, options.YLabel, "Color", [248, 248, 248]/255, "FontWeight", "bold");
     if strlength(options.Title) > 0
         title(ax, options.Title, "Color", [248, 248, 248]/255, "Interpreter", "none");
     end
