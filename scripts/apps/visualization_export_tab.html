@@ -865,23 +865,23 @@ document.addEventListener("DOMContentLoaded", function() {
                                 </div>
                                 <div class="field">
                                     <label>Stokes Resolution (cm⁻¹)</label>
-                                    <input type="number" id="stokesShiftResolution" value="1" step="1" min="1">
+                                    <input type="number" id="stokesShiftResolution" value="5" step="1" min="1">
                                 </div>
                             </div>
                             <div class="field-row">
                                 <div class="field">
                                     <label>Batch Size <span style="font-weight:normal;color:#888;">(rows/batch, reduce if out of memory)</span></label>
-                                    <input type="number" id="batchSize" value="1000" step="100" min="100" max="50000">
+                                    <input type="number" id="batchSize" value="200" step="100" min="100" max="50000">
                                 </div>
                             </div>
                             <div class="field-row">
                                 <div class="field">
                                     <label>Stokes Min (cm⁻¹)</label>
-                                    <input type="number" id="stokesShiftMin" value="100" step="10">
+                                    <input type="number" id="stokesShiftMin" value="5" step="10">
                                 </div>
                                 <div class="field">
                                     <label>Stokes Max (cm⁻¹)</label>
-                                    <input type="number" id="stokesShiftMax" value="4200" step="10">
+                                    <input type="number" id="stokesShiftMax" value="4500" step="10">
                                 </div>
                             </div>
                             <div class="field-row" style="margin-top:4px;">
@@ -894,11 +894,11 @@ document.addEventListener("DOMContentLoaded", function() {
                                 <div class="field-row">
                                     <div class="field">
                                         <label>Metrics Min (cm⁻¹)</label>
-                                        <input type="number" id="metricsShiftMin" value="100" step="10" disabled>
+                                        <input type="number" id="metricsShiftMin" value="5" step="10" disabled>
                                     </div>
                                     <div class="field">
                                         <label>Metrics Max (cm⁻¹)</label>
-                                        <input type="number" id="metricsShiftMax" value="4200" step="10" disabled>
+                                        <input type="number" id="metricsShiftMax" value="4500" step="10" disabled>
                                     </div>
                                 </div>
                             </div>
@@ -907,11 +907,11 @@ document.addEventListener("DOMContentLoaded", function() {
                                 <label>Coordinate Frame</label>
                                 <div style="display:flex; gap:12px; padding:4px 0;">
                                     <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
-                                        <input type="radio" name="predictCoordFrameGroup" value="PR" checked onchange="togglePredictCoordFrame()">
+                                        <input type="radio" name="predictCoordFrameGroup" value="PR" onchange="togglePredictCoordFrame()">
                                         Physical (P, r)
                                     </label>
                                     <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
-                                        <input type="radio" name="predictCoordFrameGroup" value="dimensionless" onchange="togglePredictCoordFrame()">
+                                        <input type="radio" name="predictCoordFrameGroup" value="dimensionless" checked onchange="togglePredictCoordFrame()">
                                         Dimensionless (P/λ<sub>L</sub>, D/P)
                                     </label>
                                 </div>
@@ -948,17 +948,17 @@ document.addEventListener("DOMContentLoaded", function() {
                             <div class="field-row">
                                 <div class="field">
                                     <label>Laser-Scaled Period P/λ<sub>L</sub> Min</label>
-                                    <input type="number" id="pLamMin" value="0.70" step="0.01" min="0.05" oninput="updatePredDimPreviewHint()">
+                                    <input type="number" id="pLamMin" value="0.7" step="0.01" min="0.05" oninput="updatePredDimPreviewHint()">
                                 </div>
                                 <div class="field">
                                     <label>Laser-Scaled Period P/λ<sub>L</sub> Max</label>
-                                    <input type="number" id="pLamMax" value="1.78" step="0.01" min="0.05" oninput="updatePredDimPreviewHint()">
+                                    <input type="number" id="pLamMax" value="1.8" step="0.01" min="0.05" oninput="updatePredDimPreviewHint()">
                                 </div>
                             </div>
                             <div class="field-row">
                                 <div class="field">
                                     <label>Packing Factor D/P Min</label>
-                                    <input type="number" id="dpMin" value="0.19" step="0.01" min="0.01" max="0.99" oninput="updatePredDimPreviewHint()">
+                                    <input type="number" id="dpMin" value="0.1" step="0.01" min="0.01" max="0.99" oninput="updatePredDimPreviewHint()">
                                 </div>
                                 <div class="field">
                                     <label>Packing Factor D/P Max</label>
@@ -968,11 +968,11 @@ document.addEventListener("DOMContentLoaded", function() {
                             <div class="field-row">
                                 <div class="field">
                                     <label>P/λ<sub>L</sub> Points</label>
-                                    <input type="number" id="numPLam" value="240" step="10" min="2" oninput="updatePredDimPreviewHint()">
+                                    <input type="number" id="numPLam" value="800" step="10" min="2" oninput="updatePredDimPreviewHint()">
                                 </div>
                                 <div class="field">
                                     <label>D/P Points</label>
-                                    <input type="number" id="numDP" value="180" step="10" min="2" oninput="updatePredDimPreviewHint()">
+                                    <input type="number" id="numDP" value="500" step="10" min="2" oninput="updatePredDimPreviewHint()">
                                 </div>
                             </div>
                             <p class="hint" id="predDimPreviewHint"></p>
@@ -1026,11 +1026,11 @@ document.addEventListener("DOMContentLoaded", function() {
                                 <div class="field" style="margin-bottom:6px;">
                                     <label for="spectralStorageMode">Spectral Array Compression / Sidecar <span style="font-weight:normal;color:var(--text-secondary);">([N &times; L] spectral only; scalars stay float64)</span></label>
                                     <select id="spectralStorageMode" onchange="toggleSpectralStorageMode()" style="font-size:11px;">
-                                        <option value="none" selected>Uncompressed float64 (deduplicated 1&times;L axes)</option>
+                                        <option value="none">Uncompressed float64 (deduplicated 1&times;L axes)</option>
                                         <option value="single">Float32 (single, ~2&times; smaller)</option>
                                         <option value="log_uint16">Log-uint16 Quantized (~6–10&times; smaller, ~0.04% err)</option>
                                         <option value="svd">Log-SVD Factorized C&times;B (~30–60&times; smaller, fast 2D/3D)</option>
-                                        <option value="sidecar_h5">External HDF5 Sidecar (.h5, 0 MB in DB, lazy read)</option>
+                                        <option value="sidecar_h5" selected>External HDF5 Sidecar (.h5, 0 MB in DB, lazy read)</option>
                                     </select>
                                 </div>
                                 <div id="svdOptionsBlock" style="display:none;" class="field-row">
@@ -1047,8 +1047,8 @@ document.addEventListener("DOMContentLoaded", function() {
                                     <div class="field" style="margin-bottom:0;">
                                         <label for="sidecarSubtype">HDF5 Sidecar Dataset Format</label>
                                         <select id="sidecarSubtype" style="font-size:11px;">
-                                            <option value="single" selected>Float32 (single + deflate/shuffle)</option>
-                                            <option value="log_uint16">Log-uint16 Quantized (+ deflate/shuffle)</option>
+                                            <option value="single">Float32 (single + deflate/shuffle)</option>
+                                            <option value="log_uint16" selected>Log-uint16 Quantized (+ deflate/shuffle)</option>
                                             <option value="double">Float64 (double + deflate/shuffle)</option>
                                         </select>
                                     </div>
@@ -1056,7 +1056,7 @@ document.addEventListener("DOMContentLoaded", function() {
                             </div>
                             <div style="margin-top:8px;padding:7px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg-secondary);">
                                 <label style="display:flex;align-items:center;gap:6px;font-size:11px;cursor:pointer;color:var(--text-primary);font-weight:600;">
-                                    <input type="checkbox" id="preserveExistingPred" checked>
+                                    <input type="checkbox" id="preserveExistingPred">
                                     Preserve non-conflicting existing fields (merge into branch)
                                 </label>
                                 <p class="hint" style="margin:3px 0 0 20px;">Keeps prior analyte columns and spectral arrays on matching grids; overwrites only fields re-predicted in this run. Uncheck to replace the branch completely.</p>

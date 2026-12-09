@@ -49,10 +49,10 @@ function gridParams = computeDenseGridParams(options)
         options.StokesShiftResolution (1,1) double {mustBePositive} = 2
         options.OutputUnit (1,1) string {mustBeMember(options.OutputUnit, ["nm", "um"])} = "um"
         options.CoordFrame (1,1) string {mustBeMember(options.CoordFrame, ["PR", "dimensionless"])} = "PR"
-        options.PLamLimits (1,2) double {mustBePositive} = [0.70, 1.78]
-        options.DPLimits (1,2) double {mustBePositive} = [0.19, 0.98]
-        options.NumPLam (1,1) double {mustBePositive, mustBeInteger} = 240
-        options.NumDP (1,1) double {mustBePositive, mustBeInteger} = 180
+        options.PLamLimits (1,2) double {mustBePositive} = [0.7, 1.8]
+        options.DPLimits (1,2) double {mustBePositive} = [0.1, 0.98]
+        options.NumPLam (1,1) double {mustBePositive, mustBeInteger} = 800
+        options.NumDP (1,1) double {mustBePositive, mustBeInteger} = 500
     end
 
     lambdaLaser = options.LambdaLaser;

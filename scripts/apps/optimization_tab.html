@@ -1754,11 +1754,11 @@ function toggleAllDbOptima(masterCb) {
                                 <label>Working Coordinate Frame</label>
                                 <div style="display:flex; gap:12px; padding:4px 0;">
                                     <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
-                                        <input type="radio" name="optCoordFrameGroup" value="PR" checked onchange="toggleOptCoordFrame()">
+                                        <input type="radio" name="optCoordFrameGroup" value="PR" onchange="toggleOptCoordFrame()">
                                         Physical (P, r)
                                     </label>
                                     <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
-                                        <input type="radio" name="optCoordFrameGroup" value="dimensionless" onchange="toggleOptCoordFrame()">
+                                        <input type="radio" name="optCoordFrameGroup" value="dimensionless" checked onchange="toggleOptCoordFrame()">
                                         Dimensionless (P/λ<sub>L</sub>, D/P)
                                     </label>
                                 </div>
@@ -1857,17 +1857,17 @@ function toggleAllDbOptima(masterCb) {
                             <div class="field-row">
                                 <div class="field">
                                     <label>Laser-Scaled Period P/λ<sub>L</sub> Min</label>
-                                    <input type="number" id="optPLamMin" value="0.70" step="0.01" min="0.05" oninput="updateOptDimPreviewHint()">
+                                    <input type="number" id="optPLamMin" value="0.7" step="0.01" min="0.05" oninput="updateOptDimPreviewHint()">
                                 </div>
                                 <div class="field">
                                     <label>Laser-Scaled Period P/λ<sub>L</sub> Max</label>
-                                    <input type="number" id="optPLamMax" value="1.78" step="0.01" min="0.05" oninput="updateOptDimPreviewHint()">
+                                    <input type="number" id="optPLamMax" value="1.8" step="0.01" min="0.05" oninput="updateOptDimPreviewHint()">
                                 </div>
                             </div>
                             <div class="field-row">
                                 <div class="field">
                                     <label>Packing Factor D/P Min</label>
-                                    <input type="number" id="optDPMin" value="0.19" step="0.01" min="0.01" max="0.99" oninput="updateOptDimPreviewHint()">
+                                    <input type="number" id="optDPMin" value="0.1" step="0.01" min="0.01" max="0.99" oninput="updateOptDimPreviewHint()">
                                 </div>
                                 <div class="field">
                                     <label>Packing Factor D/P Max</label>
@@ -1877,11 +1877,11 @@ function toggleAllDbOptima(masterCb) {
                             <div class="field-row">
                                 <div class="field">
                                     <label>P/λ<sub>L</sub> Points</label>
-                                    <input type="number" id="optNumPLam" value="240" step="10" min="2" oninput="updateOptDimPreviewHint()">
+                                    <input type="number" id="optNumPLam" value="800" step="10" min="2" oninput="updateOptDimPreviewHint()">
                                 </div>
                                 <div class="field">
                                     <label>D/P Points</label>
-                                    <input type="number" id="optNumDP" value="180" step="10" min="2" oninput="updateOptDimPreviewHint()">
+                                    <input type="number" id="optNumDP" value="500" step="10" min="2" oninput="updateOptDimPreviewHint()">
                                 </div>
                             </div>
                             <p class="hint" id="optDimPreviewHint"></p>
