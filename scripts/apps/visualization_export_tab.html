@@ -299,6 +299,7 @@ function collectPredictConfig() {
         svdMaxError: numOr("svdMaxError", 0.005),
         sidecarSubtype: val("sidecarSubtype") || "single",
         preserveExisting: chk("preserveExistingPred"),
+        analyteWeightThreshold: chk("pruneAnalyteWl") ? numOr("analyteWeightThreshold", 1e-4) : 0,
         selectedFields: selectedFields,
         analyteKeys: analyteKeys
     };
@@ -1020,6 +1021,17 @@ document.addEventListener("DOMContentLoaded", function() {
                                     </div>
                                 </div>
                                 <div id="predictAnalyteKeysContainer" class="analyte-pill-grid"></div>
+                                <div style="display:flex;align-items:center;gap:10px;margin-top:7px;padding-top:6px;border-top:1px solid var(--border-subtle);flex-wrap:wrap;">
+                                    <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;color:var(--text-primary);">
+                                        <input type="checkbox" id="pruneAnalyteWl" checked>
+                                        Prune zero-weight analyte λ
+                                    </label>
+                                    <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--text-secondary);">
+                                        Rel. threshold:
+                                        <input type="number" id="analyteWeightThreshold" value="0.0001" step="0.0001" min="0" max="0.1" style="width:76px;padding:2px 4px;font-size:10px;">
+                                    </label>
+                                </div>
+                                <p class="hint" style="margin:3px 0 0 0;">Skips DNN evaluation where analyte Raman intensity &le; threshold &times; peak (active when Spectral and Broad are unchecked).</p>
                             </div>
                             <p class="hint">Metrics synchronize automatically with <code>db.Model</code> (DNN mode) or <code>db.Sim</code> (Interpolation mode).</p>
                             <div style="margin-top:10px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg-secondary);">

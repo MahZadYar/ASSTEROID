@@ -288,6 +288,10 @@ classdef PredictionController < handle
                         end
                     end
 
+                    computeBroad = isempty(selectedFields) || any(endsWith(selectedFields, "_broad") | endsWith(selectedFields, "_avg"));
+                    computeLaser = isempty(selectedFields) || any(endsWith(selectedFields, "_laser"));
+                    analyteWeightThreshold = max(0, obj.safeNum(d, "analyteWeightThreshold", 0));
+
                     if coordFrame == "dimensionless"
                         pGridArg = cfg.pList;
                         rGridArg = cfg.rList;
@@ -315,6 +319,9 @@ classdef PredictionController < handle
                         "SaveAfterGeneration", false, ...
                         "BatchSize", batchSize, ...
                         "StoreSpectra", storeSpectra, ...
+                        "ComputeBroad", computeBroad, ...
+                        "ComputeLaser", computeLaser, ...
+                        "AnalyteWeightThreshold", analyteWeightThreshold, ...
                         "Reporter", rep};
 
                     if ~linkMetrics

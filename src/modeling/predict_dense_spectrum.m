@@ -37,7 +37,8 @@ opts = struct('ChunkSize', 200000, 'Verbose', true, 'LaserWavelength', [], ...
     'AnalyteSpectrum', struct(), 'AnalyteLibrary', struct([]), ...
     'InterpResolution', 1, 'BatchSize', 2000, ...
     'ProgressFcn', [], 'ExecutionEnvironment', "auto", 'MiniBatchSize', 32768, ...
-    'StoreSpectra', true, 'PairedCoords', false);
+    'StoreSpectra', true, 'PairedCoords', false, ...
+    'ComputeBroad', true, 'ComputeLaser', true, 'AnalyteWeightThreshold', 0);
 if mod(numel(varargin), 2) ~= 0
     error('predict_dense_spectrum:Args', 'Name-value pairs expected.');
 end
@@ -172,6 +173,61 @@ if canAvg && isstruct(analyteLib) && ~isempty(analyteLib)
 end
 hasLib = ~isempty(libKeys);
 useStokesAvg = canAvg && shiftRange > 0;
+computeBroad = logical(opts.ComputeBroad);
+computeLaser = logical(opts.ComputeLaser);
+weightThresh = max(0, double(opts.AnalyteWeightThreshold));
+
+% Prune zero / negligible-weight wavelengths when neither full spectra nor
+% broadband averages are requested.
+pruneWavelengths = false;
+evalIdx = 1:Nlambda;
+if ~storeSpectra && ~computeBroad && useStokesAvg && weightThresh > 0 && (hasAnalyte || hasLib)
+    evalMask = false(1, Nlambda);
+    if computeLaser
+        evalMask(laserIdx) = true;
+    end
+    stokesPos = find(stokesMask);
+    if hasAnalyte
+        maxA = max(analyteWeights);
+        if maxA > 0
+            keepA = analyteWeights > (weightThresh * maxA);
+            if any(keepA)
+                analyteWeights(~keepA) = 0;
+                analyteWeights = analyteWeights ./ sum(analyteWeights);
+                evalMask(stokesPos(keepA)) = true;
+            end
+        end
+    end
+    if hasLib
+        for li = 1:numel(libKeys)
+            maxL = max(libWeights(:, li));
+            if maxL > 0
+                keepL = libWeights(:, li) > (weightThresh * maxL);
+                if any(keepL)
+                    libWeights(~keepL, li) = 0;
+                    libWeights(:, li) = libWeights(:, li) ./ sum(libWeights(:, li));
+                    evalMask(stokesPos(keepL)) = true;
+                end
+            end
+        end
+    end
+    candIdx = find(evalMask);
+    if ~isempty(candIdx) && numel(candIdx) < Nlambda
+        pruneWavelengths = true;
+        evalIdx = candIdx;
+        [~, laserEvalPos] = ismember(laserIdx, evalIdx);
+        stokesEvalMask = evalMask(stokesPos);
+        stokesEvalIdx = find(stokesEvalMask);
+        [~, stokesPredCols] = ismember(stokesPos(stokesEvalIdx), evalIdx);
+        msgPrune = sprintf("Analyte pruning (tol=%.1e): evaluating %d / %d wavelengths (%.1fx reduction).", ...
+            weightThresh, numel(evalIdx), Nlambda, Nlambda / numel(evalIdx));
+        if ~isempty(progressFcn)
+            progressFcn(0, msgPrune);
+        elseif opts.Verbose
+            fprintf("predict_dense_spectrum: %s\n", msgPrune);
+        end
+    end
+end
 
 for t = 1:numTargets
     tName = targetNames{t};
@@ -202,39 +258,55 @@ for batchNum = 1:numBatches
     Rb       = RgValidCol(bRange);
 
     % Shared inference path (RI unit handling + schema-aware features).
-    preds_b = predictSurrogateSpectrum(model, Pb, Rb, lambdaVecUm(:), ri, ...
+    preds_b = predictSurrogateSpectrum(model, Pb, Rb, lambdaVecUm(evalIdx)', ri, ...
         ChunkSize=chunkSize, ...
         ExecutionEnvironment=opts.ExecutionEnvironment, ...
-        MiniBatchSize=opts.MiniBatchSize);                     % [nInBatch x Nlambda x numTargets]
+        MiniBatchSize=opts.MiniBatchSize);                     % [nInBatch x numel(evalIdx) x numTargets]
 
     for t = 1:numTargets
         tName  = targetNames{t};
         spec_b = preds_b(:, :, t);
-        if storeSpectra
-            predictions.(tName)(bRange, :) = spec_b;
-        end
-        predictions.([tName, '_laser'])(bRange) = spec_b(:, laserIdx);
-
-        if useStokesAvg
-            stokes_b = spec_b(:, stokesMask);
-            broad_b  = trapz(shiftVec, stokes_b, 2) ./ shiftRange;
-            predictions.([tName, '_broad'])(bRange) = broad_b;
-            predictions.([tName, '_avg'])(bRange)   = broad_b;
+        if pruneWavelengths
+            if computeLaser && laserEvalPos > 0
+                predictions.([tName, '_laser'])(bRange) = spec_b(:, laserEvalPos);
+            end
+            stokes_sub = spec_b(:, stokesPredCols);
             if hasAnalyte
-                predictions.([tName, '_analyte'])(bRange) = stokes_b * analyteWeights;
+                predictions.([tName, '_analyte'])(bRange) = stokes_sub * analyteWeights(stokesEvalIdx);
             end
             if hasLib
-                lib_b = stokes_b * libWeights;
+                lib_b = stokes_sub * libWeights(stokesEvalIdx, :);
                 for li = 1:numel(libKeys)
                     predictions.([tName, '_', char(libKeys(li))])(bRange) = lib_b(:, li);
                 end
             end
         else
-            predictions.([tName, '_broad'])(bRange) = spec_b(:, laserIdx);
-            predictions.([tName, '_avg'])(bRange)   = spec_b(:, laserIdx);
+            if storeSpectra
+                predictions.(tName)(bRange, :) = spec_b;
+            end
+            predictions.([tName, '_laser'])(bRange) = spec_b(:, laserIdx);
+
+            if useStokesAvg
+                stokes_b = spec_b(:, stokesMask);
+                broad_b  = trapz(shiftVec, stokes_b, 2) ./ shiftRange;
+                predictions.([tName, '_broad'])(bRange) = broad_b;
+                predictions.([tName, '_avg'])(bRange)   = broad_b;
+                if hasAnalyte
+                    predictions.([tName, '_analyte'])(bRange) = stokes_b * analyteWeights;
+                end
+                if hasLib
+                    lib_b = stokes_b * libWeights;
+                    for li = 1:numel(libKeys)
+                        predictions.([tName, '_', char(libKeys(li))])(bRange) = lib_b(:, li);
+                    end
+                end
+            else
+                predictions.([tName, '_broad'])(bRange) = spec_b(:, laserIdx);
+                predictions.([tName, '_avg'])(bRange)   = spec_b(:, laserIdx);
+            end
         end
     end
-    clear preds_b spec_b stokes_b broad_b lib_b;
+    clear preds_b spec_b stokes_b stokes_sub broad_b lib_b;
 
     if ~isempty(progressFcn)
         progressFcn(bEnd / numValid, sprintf( ...
