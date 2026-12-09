@@ -997,6 +997,8 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runLocalM
 
             % Border rejection: solution at the local window edge would have escaped
             % further if not bounded — discard as non-converged interior optimum
+            allowGridEdge = ~isfield(cfg, 'allowGridEdgeOptima') || logical(cfg.allowGridEdgeOptima);
+            allowBasinBorder = isfield(cfg, 'allowBasinBorderOptima') && logical(cfg.allowBasinBorderOptima);
             wasBorderRejected = false;
             borderDriftP = pCenter;
             borderDriftR = rCenter;
@@ -1006,15 +1008,22 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runLocalM
                 windowWidthR = rStartLocal(2) - rStartLocal(1);
                 borderTolP = borderFrac * windowWidthP;
                 borderTolR = borderFrac * windowWidthR;
+                globalTolP = borderFrac * (pBounds(2) - pBounds(1));
+                globalTolR = borderFrac * (rBounds(2) - rBounds(1));
                 validBorder = true(height(localMax), 1);
                 for rowIdx = 1:height(localMax)
                     pR = localMax.P_um(rowIdx);
                     rR = localMax.R_um(rowIdx);
-                    atBorderP = (pStartLocal(1) > pBounds(1) + 1e-6 && pR <= pStartLocal(1) + borderTolP) || ...
-                                (pStartLocal(2) < pBounds(2) - 1e-6 && pR >= pStartLocal(2) - borderTolP);
-                    atBorderR = (rStartLocal(1) > rBounds(1) + 1e-6 && rR <= rStartLocal(1) + borderTolR) || ...
-                                (rStartLocal(2) < rBounds(2) - 1e-6 && rR >= rStartLocal(2) - borderTolR);
-                    atBorder = atBorderP || atBorderR;
+                    atLocalBorderP = ~allowBasinBorder && ( ...
+                        (pStartLocal(1) > pBounds(1) + 1e-6 && pR <= pStartLocal(1) + borderTolP) || ...
+                        (pStartLocal(2) < pBounds(2) - 1e-6 && pR >= pStartLocal(2) - borderTolP));
+                    atLocalBorderR = ~allowBasinBorder && ( ...
+                        (rStartLocal(1) > rBounds(1) + 1e-6 && rR <= rStartLocal(1) + borderTolR) || ...
+                        (rStartLocal(2) < rBounds(2) - 1e-6 && rR >= rStartLocal(2) - borderTolR));
+                    atGlobalBorder = ~allowGridEdge && ( ...
+                        pR <= pBounds(1) + globalTolP || pR >= pBounds(2) - globalTolP || ...
+                        rR <= rBounds(1) + globalTolR || rR >= rBounds(2) - globalTolR);
+                    atBorder = atLocalBorderP || atLocalBorderR || atGlobalBorder;
                     if atBorder
                         validBorder(rowIdx) = false;
                         wasBorderRejected = true;
@@ -1390,14 +1399,20 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
         bid = seedIds(seedIdx);
 
         %% Start set and bounds
+        allowGridEdge = ~isfield(cfg, "allowGridEdgeOptima") || logical(cfg.allowGridEdgeOptima);
+        allowBasinBorder = isfield(cfg, "allowBasinBorderOptima") && logical(cfg.allowBasinBorderOptima);
+        boxMarginCells = 2;
+        if allowBasinBorder
+            boxMarginCells = 0;
+        end
         ratioLoBox = ratioLowerVal;
         ratioHiBox = ratioUpperVal;
         if bid > 0
             terr = labels == bid;
             pIn = pMesh(terr);  rIn = rMesh(terr);  vIn = vals(terr);
             if isDimBasin
-                uBox = [max(min(pAx), min(pIn) - 2*dpCell), min(max(pAx), max(pIn) + 2*dpCell)];
-                phiBox = [max(min(rAx), min(rIn) - 2*drCell), min(max(rAx), max(rIn) + 2*drCell)];
+                uBox = [max(min(pAx), min(pIn) - boxMarginCells*dpCell), min(max(pAx), max(pIn) + boxMarginCells*dpCell)];
+                phiBox = [max(min(rAx), min(rIn) - boxMarginCells*drCell), min(max(rAx), max(rIn) + boxMarginCells*drCell)];
                 pBox = [max(pBounds(1), uBox(1) * lamUm_b), min(pBounds(2), uBox(2) * lamUm_b)];
                 ratioLoCand = max(ratioLowerVal, 0.5 * phiBox(1));
                 ratioHiCand = min(ratioUpperVal, 0.5 * phiBox(2));
@@ -1407,8 +1422,8 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
                 end
                 rBox = [max(rBounds(1), ratioLoBox * pBox(1)), min(rBounds(2), ratioHiBox * pBox(2))];
             else
-                pBox = [max(pBounds(1), min(pIn) - 2*dpCell), min(pBounds(2), max(pIn) + 2*dpCell)];
-                rBox = [max(rBounds(1), min(rIn) - 2*drCell), min(rBounds(2), max(rIn) + 2*drCell)];
+                pBox = [max(pBounds(1), min(pIn) - boxMarginCells*dpCell), min(pBounds(2), max(pIn) + boxMarginCells*dpCell)];
+                rBox = [max(rBounds(1), min(rIn) - boxMarginCells*drCell), min(rBounds(2), max(rIn) + boxMarginCells*drCell)];
             end
             vWork = vIn;
             if useLogScale
@@ -1520,6 +1535,9 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
             else
                 acceptedRun(k) = all(isfinite(endPts(k, :)));
             end
+            if acceptedRun(k) && ~allowGridEdge && localOnGridEdge(endPts(k, :), pBounds, rBounds, ratioLowerVal, ratioUpperVal, isDimBasin, lamUm_b, pAx, rAx)
+                acceptedRun(k) = false;
+            end
             acceptedRun(k) = acceptedRun(k) && isfinite(runVal(k)) && runExit(k) >= 0;
 
             % Retry jumped starts: contract 50% toward discrete summit and re-run fmincon
@@ -1551,7 +1569,8 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
                         rEnd = retrySol(1).X(:)';
                         rVal = -retrySol(1).Fval;
                         rExit = double(retrySol(1).Exitflag);
-                        if localInBasin(labels, pAx, rAx, rEnd, bid, isDimBasin, lamUm_b) && isfinite(rVal) && rExit >= 0
+                        if localInBasin(labels, pAx, rAx, rEnd, bid, isDimBasin, lamUm_b) && isfinite(rVal) && rExit >= 0 ...
+                                && (allowGridEdge || ~localOnGridEdge(rEnd, pBounds, rBounds, ratioLowerVal, ratioUpperVal, isDimBasin, lamUm_b, pAx, rAx))
                             reporter.info(sprintf( ...
                                 "[Metric_%s] %s: Start #%d jumped out; contracted start [%.1f, %.1f] nm converged in basin %d (val=%.4g, exit=%d)", ...
                                 primaryMetric, seedLabel, k, retryStart*1e3, bid, rVal, rExit));
@@ -1747,6 +1766,33 @@ function starts = localFarthestPointStarts(seedPt, pool, nStarts, cellSize)
         end
         starts(end + 1, :) = pool(j, :); %#ok<AGROW>
         dMin = min(dMin, hypot(scaledPool(:, 1) - scaledPool(j, 1), scaledPool(:, 2) - scaledPool(j, 2)));
+    end
+end
+
+function tf = localOnGridEdge(pt, pBounds, rBounds, ratioLo, ratioHi, isDim, lamUm, pAx, rAx)
+    tf = false;
+    if any(~isfinite(pt))
+        return;
+    end
+    tolFrac = 1e-3;
+    if isDim
+        if pt(1) <= 0, tf = true; return; end
+        u = pt(1) / lamUm;
+        phi = 2 * pt(2) / pt(1);
+        uTol = tolFrac * max(1e-6, max(pAx) - min(pAx));
+        phiTol = tolFrac * max(1e-6, max(rAx) - min(rAx));
+        tf = (u <= min(pAx) + uTol) || (u >= max(pAx) - uTol) || ...
+             (phi <= min(rAx) + phiTol) || (phi >= max(rAx) - phiTol);
+    else
+        pTol = tolFrac * max(1e-6, pBounds(2) - pBounds(1));
+        rTol = tolFrac * max(1e-6, rBounds(2) - rBounds(1));
+        tf = (pt(1) <= pBounds(1) + pTol) || (pt(1) >= pBounds(2) - pTol) || ...
+             (pt(2) <= rBounds(1) + rTol) || (pt(2) >= rBounds(2) - rTol);
+    end
+    if ~tf && pt(1) > 0
+        rat = pt(2) / pt(1);
+        if ratioLo > 0 && rat <= ratioLo + 1e-4, tf = true; end
+        if isfinite(ratioHi) && rat >= ratioHi - 1e-4, tf = true; end
     end
 end
 

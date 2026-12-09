@@ -641,6 +641,8 @@ function collectConfig() {
         basinRetryShrinkFactor: num("basinRetryShrinkFactor"),
         keepRejectedSeeds: chk("keepRejectedSeeds"),
         showMultiStartPaths: chk("showMultiStartPaths"),
+        allowGridEdgeOptima: chk("allowGridEdgeOptima"),
+        allowBasinBorderOptima: chk("allowBasinBorderOptima"),
         useAnalyticalGradients: chk("useAnalyticalGradients"),
         useGradientSeedInit: chk("useGradientSeedInit"),
         gradientSeedCount: num("gradientSeedCount"),
@@ -2158,6 +2160,17 @@ function toggleAllDbOptima(masterCb) {
                                 <div class="field">
                                     <label>Show Refinement Paths</label>
                                     <input type="checkbox" id="showMultiStartPaths">
+                                </div>
+                            </div>
+
+                            <div class="field-row">
+                                <div class="field">
+                                    <label title="Allow refined optima to stick to the outer grid/parameter limits when the maximum lies on the domain boundary.">Stick to Grid Limits</label>
+                                    <input type="checkbox" id="allowGridEdgeOptima" checked>
+                                </div>
+                                <div class="field">
+                                    <label title="Constrain basin refinement tightly to the watershed basin boundary so optima can stick to the basin border if the slope leads there.">Stick to Basin Border</label>
+                                    <input type="checkbox" id="allowBasinBorderOptima">
                                 </div>
                             </div>
 
