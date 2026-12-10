@@ -53,6 +53,9 @@ function gridParams = computeDenseGridParams(options)
         options.DPLimits (1,2) double {mustBePositive} = [0.1, 0.98]
         options.NumPLam (1,1) double {mustBePositive, mustBeInteger} = 800
         options.NumDP (1,1) double {mustBePositive, mustBeInteger} = 500
+        options.SpectralGridMode (1,1) string {mustBeMember(options.SpectralGridMode, ["shift", "lambda"])} = "shift"
+        options.LambdaLimits (1,2) double {mustBePositive} = [785, 1213.8]
+        options.NumLambda (1,1) double {mustBePositive, mustBeInteger} = 800
     end
 
     lambdaLaser = options.LambdaLaser;
@@ -62,30 +65,36 @@ function gridParams = computeDenseGridParams(options)
     res = options.Resolution;
     stokesRes = options.StokesShiftResolution;
 
-    % Compute wavelength limits from Stokes shift bounds
-    % lambda_R = lambda_L / (1 - lambda_L * DeltaNu * 1e-7)
-    lambdaLimits_nm = lambdaLaser ./ (1 - lambdaLaser * stokesLimits * 1e-7);
-
-    % Stokes shift sample vector
-    stokesRange = stokesLimits(2) - stokesLimits(1);
-    if stokesRange > 0
-        numStokesSamples = round(stokesRange / stokesRes) + 1;
-        stokesShiftSamples = linspace(stokesLimits(1), stokesLimits(2), numStokesSamples);
+    if options.SpectralGridMode == "lambda"
+        lambdaLimits_nm = sort(options.LambdaLimits);
+        if lambdaLimits_nm(1) >= lambdaLimits_nm(2)
+            error("computeDenseGridParams:InvalidLambdaLimits", ...
+                "Lambda max (%.2f nm) must exceed min (%.2f nm).", lambdaLimits_nm(2), lambdaLimits_nm(1));
+        end
+        lambdaSamples_nm = linspace(lambdaLimits_nm(1), lambdaLimits_nm(2), options.NumLambda);
+        stokesShiftSamples = (1 / lambdaLaser - 1 ./ lambdaSamples_nm) * 1e7;
+        stokesLimits = [min(stokesShiftSamples), max(stokesShiftSamples)];
     else
-        stokesShiftSamples = stokesLimits(1);
-    end
+        % Compute wavelength limits from Stokes shift bounds
+        % lambda_R = lambda_L / (1 - lambda_L * DeltaNu * 1e-7)
+        lambdaLimits_nm = lambdaLaser ./ (1 - lambdaLaser * stokesLimits * 1e-7);
 
-    % Wavelength samples: laser line + Stokes shift samples converted to wavelengths.
-    % Uses stokesShiftSamples so the spectral grid is uniformly spaced in Raman
-    % shift at stokesShiftResolution (cm^-1), consistent with the Stokes axis.
-    % uniquetol deduplicates the laser wavelength when the shift range includes 0
-    % (e.g. [-600, 3600]) — the linspace hits shift=0 which maps to exactly
-    % lambdaLaser, so the prepended laser point would appear twice.
-    if numel(stokesShiftSamples) > 1
-        lambdaSamples_nm = [lambdaLaser, lambdaLaser ./ (1 - lambdaLaser .* stokesShiftSamples * 1e-7)];
-        lambdaSamples_nm = uniquetol(sort(lambdaSamples_nm), 1e-9 * max(lambdaSamples_nm));
-    else
-        lambdaSamples_nm = lambdaLaser;
+        % Stokes shift sample vector
+        stokesRange = stokesLimits(2) - stokesLimits(1);
+        if stokesRange > 0
+            numStokesSamples = round(stokesRange / stokesRes) + 1;
+            stokesShiftSamples = linspace(stokesLimits(1), stokesLimits(2), numStokesSamples);
+        else
+            stokesShiftSamples = stokesLimits(1);
+        end
+
+        % Wavelength samples: laser line + Stokes shift samples converted to wavelengths.
+        if numel(stokesShiftSamples) > 1
+            lambdaSamples_nm = [lambdaLaser, lambdaLaser ./ (1 - lambdaLaser .* stokesShiftSamples * 1e-7)];
+            lambdaSamples_nm = uniquetol(sort(lambdaSamples_nm), 1e-9 * max(lambdaSamples_nm));
+        else
+            lambdaSamples_nm = lambdaLaser;
+        end
     end
 
     % Apply unit conversion

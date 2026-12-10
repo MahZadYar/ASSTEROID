@@ -284,6 +284,10 @@ function collectPredictConfig() {
         dpMax: numOr("dpMax", 0.98),
         numPLam: Math.max(2, Math.round(numOr("numPLam", 240))),
         numDP: Math.max(2, Math.round(numOr("numDP", 180))),
+        spectralGridMode: getSpectralGridMode(),
+        lambdaMin: numOr("lambdaMin", 785),
+        lambdaMax: numOr("lambdaMax", 1213.8),
+        numLambda: Math.max(2, Math.round(numOr("numLambda", 800))),
         stokesShiftMin: numOr("stokesShiftMin", 100),
         stokesShiftMax: numOr("stokesShiftMax", 4200),
         spatialResolution: numOr("spatialResolution", 1),
@@ -303,6 +307,22 @@ function collectPredictConfig() {
         selectedFields: selectedFields,
         analyteKeys: analyteKeys
     };
+}
+
+function getSpectralGridMode() {
+    var radios = document.getElementsByName("spectralGridModeGroup");
+    for (var i = 0; i < radios.length; i++) {
+        if (radios[i].checked) return radios[i].value;
+    }
+    return "shift";
+}
+
+function toggleSpectralGridMode() {
+    var mode = getSpectralGridMode();
+    var shiftEl = document.getElementById("spectralShiftFields");
+    var lamEl = document.getElementById("spectralLambdaFields");
+    if (shiftEl) shiftEl.style.display = (mode === "shift") ? "" : "none";
+    if (lamEl) lamEl.style.display = (mode === "lambda") ? "" : "none";
 }
 
 function getPredictCoordFrame() {
@@ -745,6 +765,7 @@ document.addEventListener("DOMContentLoaded", function() {
     toggleDataSource();
     togglePredictionTarget();
     togglePredictCoordFrame();
+    toggleSpectralGridMode();
     toggleSpectralStorageMode();
 });
 </script>
@@ -859,6 +880,20 @@ document.addEventListener("DOMContentLoaded", function() {
                                     </label>
                                 </div>
                             </div>
+                            <div class="field">
+                                <label>Spectral Grid</label>
+                                <div style="display:flex; gap:12px; padding:4px 0;">
+                                    <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
+                                        <input type="radio" name="spectralGridModeGroup" value="shift" checked onchange="toggleSpectralGridMode()">
+                                        Raman Shift (cm⁻¹)
+                                    </label>
+                                    <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:11px;">
+                                        <input type="radio" name="spectralGridModeGroup" value="lambda" onchange="toggleSpectralGridMode()">
+                                        Wavelength λ (nm)
+                                    </label>
+                                </div>
+                            </div>
+                            <div id="spectralShiftFields">
                             <div class="field-row">
                                 <div class="field">
                                     <label>Laser λ (nm)</label>
@@ -871,18 +906,35 @@ document.addEventListener("DOMContentLoaded", function() {
                             </div>
                             <div class="field-row">
                                 <div class="field">
-                                    <label>Batch Size <span style="font-weight:normal;color:#888;">(rows/batch, reduce if out of memory)</span></label>
-                                    <input type="number" id="batchSize" value="200" step="100" min="100" max="50000">
-                                </div>
-                            </div>
-                            <div class="field-row">
-                                <div class="field">
                                     <label>Stokes Min (cm⁻¹)</label>
                                     <input type="number" id="stokesShiftMin" value="5" step="10">
                                 </div>
                                 <div class="field">
                                     <label>Stokes Max (cm⁻¹)</label>
                                     <input type="number" id="stokesShiftMax" value="4500" step="10">
+                                </div>
+                            </div>
+                            </div>
+                            <div id="spectralLambdaFields" style="display:none;">
+                            <div class="field-row">
+                                <div class="field">
+                                    <label>λ Min (nm)</label>
+                                    <input type="number" id="lambdaMin" value="785" step="1" min="200">
+                                </div>
+                                <div class="field">
+                                    <label>λ Max (nm)</label>
+                                    <input type="number" id="lambdaMax" value="1213.8" step="1" min="200">
+                                </div>
+                                <div class="field">
+                                    <label>λ Points</label>
+                                    <input type="number" id="numLambda" value="800" step="10" min="2">
+                                </div>
+                            </div>
+                            </div>
+                            <div class="field-row">
+                                <div class="field">
+                                    <label>Batch Size <span style="font-weight:normal;color:#888;">(rows/batch, reduce if out of memory)</span></label>
+                                    <input type="number" id="batchSize" value="200" step="100" min="100" max="50000">
                                 </div>
                             </div>
                             <div class="field-row" style="margin-top:4px;">

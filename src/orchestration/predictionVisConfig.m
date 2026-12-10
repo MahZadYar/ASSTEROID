@@ -39,6 +39,9 @@ arguments
     options.DPLimits              (1,2) double {mustBePositive} = [0.1, 0.98]
     options.NumPLam               (1,1) double {mustBePositive, mustBeInteger} = 800
     options.NumDP                 (1,1) double {mustBePositive, mustBeInteger} = 500
+    options.SpectralGridMode      (1,1) string {mustBeMember(options.SpectralGridMode, ["shift", "lambda"])} = "shift"
+    options.LambdaLimits          (1,2) double {mustBePositive} = [785, 1213.8]
+    options.NumLambda             (1,1) double {mustBePositive, mustBeInteger} = 800
 
     %% Metrics window (independent of spectral grid)
     options.LinkMetricsToGrid     (1,1) logical = true
@@ -78,7 +81,10 @@ end
         PLamLimits            = options.PLamLimits, ...
         DPLimits              = options.DPLimits, ...
         NumPLam               = options.NumPLam, ...
-        NumDP                 = options.NumDP);
+        NumDP                 = options.NumDP, ...
+        SpectralGridMode      = options.SpectralGridMode, ...
+        LambdaLimits          = options.LambdaLimits, ...
+        NumLambda             = options.NumLambda);
 
     %% Normalise metric names
     metrics = normalizeMetricNames(options.Metrics);
