@@ -34,6 +34,12 @@ This table maps the canonical mathematical notation used in the manuscript (`Del
 | :--- | :--- | :--- | :--- | :--- |
 | $P$ | `period` | `p` | Lattice periodicity (nm) | `src/data/normalizeGeometryFields.m` |
 | $D = 2r$ (Diameter) | `radius` × 2 | `r`, `particle_r` | Particle size (code stores radius $r$; article discusses diameter $D = 2r$) | `src/data/normalizeGeometryFields.m` |
+| $D/P$ (compact: $\phi$) | `(2 * radius) / period` | `1 - g_norm` | **Packing Factor** (explicit $D/P$ preferred in prose/plots; $\phi$ in compact equations) | `src/physics/corr_calc.m`, `buildPhysicsFeatures.m` |
+| $P/\lambda_L$ (compact: $\tilde{P}^L$) | `period / LaserWl` | `p_over_lambda_L` | **Laser-Scaled Period** defining the **Static Laser Frame** $\mathcal{F}_L = (P/\lambda_L, D/P)$ | `src/modeling/buildPhysicsFeatures.m` |
+| $P/\lambda_R$ (compact: $\tilde{P}^R$) | `period / lambda` | `p_over_lambda_R` | **Scattering-Scaled Period** defining the **Co-Moving Scattering Frame** $\mathcal{F}_R = (P/\lambda_R, D/P)$ | `src/modeling/buildPhysicsFeatures.m` |
+| $D/\lambda_L$, $D/\lambda_R$ (compact: $\tilde{D}^L, \tilde{D}^R$) | `(2*radius) / lambda_{L,R}` | `d_over_lambda` | **Laser-Scaled** / **Scattering-Scaled Diameter** contours | `Deliverables/Visualizations/metric-landscapes/` |
+| $\mathrm{RA}_L$, $\mathrm{RA}_R$ (`RA_L`, `RA_R`) | `2 / sqrt(3)` ($\approx 1.1547$) | `uRA1` | First-shell hexagonal Rayleigh anomaly in $\mathcal{F}_L$ ($P/\lambda_L = 2/\sqrt{3}$) and $\mathcal{F}_R$ ($P/\lambda_R = 2/\sqrt{3}$) | `Deliverables/Visualizations/metric-landscapes/` |
+| $\Gamma$, $\Gamma_{\text{inst}}$ | `fwhm_cm` ($20\text{ cm}^{-1}$) | --- | Resonance damping / instrumental FWHM (**reserved exclusively for linewidths**; never use $\Gamma_{L,R}$ for $P/\lambda_{L,R}$) | `src/io/getDefaultAnalyteSpectrum.m` |
 | $h_{\text{gap}}$ | `h_gap` ($5\text{ nm}$) | --- | Vertical gap between nanoparticle lower apex and mirror | COMSOL export |
 | $\omega_L, \lambda_L$ | `LaserWl`, `lambdaLaser` | `lambda_exc_nm` | Excitation (laser) angular frequency / wavelength ($785\text{ nm}$) | Config in pipeline scripts |
 | $\omega_R, \lambda_R$ | `lambda` / `f` | `lam0` | Stokes-shifted Raman scattering frequency / wavelength | `src/orchestration/runImportSweepWorkflow.m` |
@@ -48,7 +54,7 @@ This table maps the canonical mathematical notation used in the manuscript (`Del
 | $\langle \mathrm{EF}(\mathbf{r}; \omega_L, \omega_R) \rangle_{\Omega}$ | --- | --- | General 3-invariant orientation-averaged anisotropic Raman EF (eq.~3) | Analytical formulation (`sections/02_theory.tex`) |
 | $\mathrm{EF}(\mathbf{r}; \omega_L, \omega_R)$ | `EF` (4D array) | --- | Local two-frequency isotropic Enhancement Factor $\left|\widetilde{\mathbf{E}}_L(\mathbf{r}) \cdot \widetilde{\mathbf{E}}_R^{\text{rec}}(\mathbf{r})\right|^2 / (|E_{0,L}|^2 |E_{0,R}|^2)$ | COMSOL `withsol` / `src/physics/compute_raman_ef.m` |
 | $A_{\text{cell}}$ | $\frac{\sqrt{3}}{2} P^2$ | --- | Hexagonal unit-cell footprint area | `src/orchestration/runImportSweepWorkflow.m` |
-| $V_{\text{cell}}$ | $H_{\text{cell}} A_{\text{cell}}$ | --- | Reference empty unit-cell sensing volume ($H_{\text{cell}} = h_{\text{sup}}/2 = 1500\text{ nm}$) | `src/orchestration/runImportSweepWorkflow.m` |
+| $V_{\text{cell}}$ | $h_{\text{sup}} A_{\text{cell}}$ | --- | Reference empty unit-cell sensing volume ($h_{\text{sup}} = 3000\text{ nm}$) | `src/orchestration/runImportSweepWorkflow.m` |
 | $\kappa_S$ | `kappa_S` | `SurfCorr`, `S_corr` | Unit-cell surface loading capacity factor $A_{\text{acc}} / A_{\text{cell}} = 1 + \frac{2\pi}{\sqrt{3}}(D/P)^2$ | `src/orchestration/runImportSweepWorkflow.m`, `src/physics/corr_calc.m` |
 | $\kappa_V$ | `kappa_V` | `VolCorr`, `V_corr` | Unit-cell volumetric loading / exclusion factor $V_{\text{acc}} / V_{\text{cell}} = 1 - \frac{\pi D^3}{3\sqrt{3} h_{\text{sup}} P^2}$ | `src/orchestration/runImportSweepWorkflow.m`, `src/physics/corr_calc.m` |
 | $\mathrm{EE}_S(\Delta\widetilde{\nu})$ | `EE_S` | `EF_surf` | Per-wavelength unit-cell-normalized surface Enhancement Efficacy $\kappa_S \langle \mathrm{EF}(\mathbf{r}; \omega_L, \omega_R) \rangle_S$ | COMSOL export / `runImportSweepWorkflow.m` |
@@ -74,6 +80,7 @@ This table maps the canonical mathematical notation used in the manuscript (`Del
 >   - $\mathrm{EF}_{D, \text{approx}}^{\text{cell}} \longrightarrow$ replaced by $\mathrm{EE}_D^L$
 >   - $A_L \longrightarrow$ replaced by $\mathrm{Abs}^L$ (reserving italic $A$ strictly for geometric area)
 >   - $S_{\text{corr}}, V_{\text{corr}} \longrightarrow$ replaced by $\kappa_S, \kappa_V$ ($\kappa_D$)
+> - **Dimensionless Frame Nomenclature**: Use **Packing Factor** $D/P$ ($\phi$, never *"Filling Factor"* / $f$), **Laser-Scaled Period** $P/\lambda_L$ ($\tilde{P}^L$) & **Laser-Scaled Diameter** $D/\lambda_L$ ($\tilde{D}^L$) with Rayleigh cutoff **`RA_L`** ($\mathrm{RA}_L$) for the **Static Laser Frame** $\mathcal{F}_L = (P/\lambda_L, D/P)$, and **Scattering-Scaled Period** $P/\lambda_R$ ($\tilde{P}^R$) & **Scattering-Scaled Diameter** $D/\lambda_R$ ($\tilde{D}^R$) with Rayleigh cutoff **`RA_R`** ($\mathrm{RA}_R$) for the **Co-Moving Scattering Frame** $\mathcal{F}_R = (P/\lambda_R, D/P)$ (never *"Normalized Period"*, *"Stokes-Scaled"*, *"Stokes Frame"*, *"Reciprocal-Scaled"*, or $\Gamma_L/\Gamma_R$, as $\Gamma$ is strictly reserved for linewidths $\Gamma, \Gamma_{\text{inst}}$). Prefer explicit ratios ($D/P$, $P/\lambda_{L,R}$, $D/\lambda_{L,R}$) outside dense equations and code. See workspace-root `NOTATION.md` for full governance.
 
 ---
 
@@ -122,8 +129,14 @@ All ASSTEROID plotting scripts, GUI axes, and publication figures use the unifie
 | **C60** | Teal | `#27928d` | `[39, 146, 141]/255` | 60% | Verified targets, optimization constraints |
 | **D70** | Gold | `#c9942c` | `[201, 148, 44]/255` | 70% | Pareto front, global maxima ($\mathrm{EF}_{\max}^L$) |
 
+### 8-Metric Family Color Encoding (60% OKHSL Lightness, `STYLE.md` §2)
+- `D60` (`#a77600`, Gold) $\to \mathrm{Abs}^L$ / `Abs`
+- `C60` (`#27928d`, Teal) $\to \mathrm{EF}_{\max}^L$ / `EF_max`
+- `B60` (`#994ef3`, Purple) $\to \mathrm{EE}_V^*$ / `EE_V` (`^` 1 pt laser, `o` 2 pt broadband, `s` `B40`+`B80` two-tone analyte)
+- `A60` (`#5d78da`, Blue) $\to \mathrm{EE}_S^*$ / `EE_S` (`^` 1 pt laser, `o` 2 pt broadband, `s` `A40`+`A80` two-tone analyte)
+
 ### Sequential Heatmap Colormap & Global Typography
 - **Matrix File**: `src/vis/AssteroidColormap.txt` (13 monotonic nodes, interpolated via `loadColormap(path, 256)`).
 - **Ramp Progression**: `A10` (0%, `#000117`) $\to$ `A15` (8%) $\to$ `A20` (16%) $\to$ `B30` (24%) $\to$ `B40` (32%) $\to$ `B50` (41%) $\to$ `BC55` (50%, `#725ec1`) $\to$ `C60` (59%) $\to$ `C70` (68%) $\to$ `C80` (76%) $\to$ `D90` (84%) $\to$ `D95` (92%) $\to$ `D98` (100%, `#fff8eb`).
-- **Typography Standard (`ui` vs `print`)**: All plots use `Fira Sans` (Regular/Bold) for labels/prose and `Fira Math` (`{\rm\fontname{Fira Math}...}` / `{\bf\fontname{Fira Math}...}`) for mathematical expressions via `src/vis/applyAssteroidPlotStyle.m` and `src/vis/pubAssteroidMath.m`. Interactive ASSTEROID UI plots default to desktop-readable `Context="ui"` (`10 pt` regular ticks/legends, `9 pt` bold callouts, `9.5 pt` subtitles, `11 pt` bold axis/colorbar labels, `12 pt` bold titles), while compact `6–9 pt` publication scaling remains available via `Context="print"`.
+- **Typography Standard (`ui` vs `print`, `STYLE.md` §3.2)**: All plots use `Fira Sans` for prose/labels and `Fira Math` (for dense formulas) via `src/vis/applyAssteroidPlotStyle.m` and `src/vis/pubAssteroidMath.m`. Interactive ASSTEROID UI plots default to `Context="ui"` (`10 pt` regular ticks/legends, `9 pt` regular callouts, `9.5 pt` subtitles, `11 pt` bold axis/colorbar labels & subplot titles, `12 pt` bold super-titles), while `Context="print"` enforces the `6–9 pt` publication hierarchy (`7 pt` regular ticks/guides, `8 pt` regular legends & axis/colorbar labels, `8 pt` bold subplot titles, `9 pt` bold figure titles).
 

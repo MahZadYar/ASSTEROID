@@ -7,14 +7,15 @@ function style = applyAssteroidPlotStyle(target, options)
 %
 %   Context = "ui" (default for interactive desktop GUI / diagnostic windows):
 %     - Tick numbers (axes & colorbar):  10 pt, Regular
-%     - Notes, callouts, annotations:     9 pt, Bold (clamped 9-14 pt)
+%     - Notes, callouts, annotations:     9 pt, Regular (clamped 9-14 pt)
 %     - Subtitles:                        9.5 pt, Regular
 %     - Legends:                         10 pt, Regular
 %     - Axis & colorbar labels:          11 pt, Bold
-%     - Titles:                          12 pt, Bold
+%     - Subplot titles / Super-titles:   11 pt / 12 pt, Bold
 %
-%   Context = "print" (compact 6-9 pt publication scale per Rule 05):
-%     - Tick numbers: 7 pt, Notes: 7 pt Bold, Legends: 8 pt, Labels: 8 pt Bold, Titles: 9 pt Bold.
+%   Context = "print" (compact 6-9 pt publication scale per STYLE.md §3.2):
+%     - Tick numbers & notes: 7 pt Regular, Legends & Axis/Colorbar labels: 8 pt Regular,
+%       Subplot titles: 8 pt Bold, Figure/super-titles: 9 pt Bold.
 
     arguments
         target = gcf
@@ -48,28 +49,34 @@ function style = localBuildStyleSpec(ctx)
     style.fontMathBold = "Fira Math";
     if ctx == "print"
         style.fontSize = struct( ...
-            "min",       6, ...
-            "max",       9, ...
-            "tick",      7, ...
-            "cbarTick",  7, ...
-            "annot",     7, ...
-            "subtitle",  7, ...
-            "legend",    8, ...
-            "axisLabel", 8, ...
-            "cbarLabel", 8, ...
-            "title",     9);
+            "min",          6, ...
+            "max",          9, ...
+            "tick",         7, ...
+            "cbarTick",     7, ...
+            "annot",        7, ...
+            "subtitle",     7, ...
+            "legend",       8, ...
+            "axisLabel",    8, ...
+            "cbarLabel",    8, ...
+            "subplotTitle", 8, ...
+            "title",        9);
+        style.labelWeight = "normal";
+        style.annotWeight = "normal";
     else
         style.fontSize = struct( ...
-            "min",       9, ...
-            "max",       14, ...
-            "tick",      10, ...
-            "cbarTick",  10, ...
-            "annot",     9, ...
-            "subtitle",  9.5, ...
-            "legend",    10, ...
-            "axisLabel", 11, ...
-            "cbarLabel", 11, ...
-            "title",     12);
+            "min",          9, ...
+            "max",          14, ...
+            "tick",         10, ...
+            "cbarTick",     10, ...
+            "annot",        9, ...
+            "subtitle",     9.5, ...
+            "legend",       10, ...
+            "axisLabel",    11, ...
+            "cbarLabel",    11, ...
+            "subplotTitle", 11, ...
+            "title",        12);
+        style.labelWeight = "bold";
+        style.annotWeight = "normal";
     end
 
     % OKHSL swatch tokens (palette.json)
@@ -199,7 +206,7 @@ function localStyleTiledLayout(t, style, options)
             lbl = t.(pName);
             lbl.FontName = style.fontText;
             lbl.FontSize = style.fontSize.axisLabel;
-            lbl.FontWeight = "bold";
+            lbl.FontWeight = style.labelWeight;
             if options.ApplyColors, lbl.Color = ink; end
         end
     end
@@ -260,7 +267,7 @@ function localStyleAxes(ax, style, options)
         end
     end
 
-    % Labels (8 pt Bold), Title (9 pt Bold), Subtitle (7 pt Regular)
+    % Axis labels (8 pt Regular in print / 11 pt Bold in UI), Subplot Title (8 pt / 11 pt Bold)
     labelInk = style.colors.K;
     if theme == "dark", labelInk = style.colors.G98; end
 
@@ -269,7 +276,7 @@ function localStyleAxes(ax, style, options)
             yl = ax.YAxis(r).Label;
             yl.FontName = style.fontText;
             yl.FontSize = style.fontSize.axisLabel;
-            yl.FontWeight = "bold";
+            yl.FontWeight = style.labelWeight;
             if options.ApplyColors && theme == "light"
                 yl.Color = labelInk;
             end
@@ -282,7 +289,7 @@ function localStyleAxes(ax, style, options)
             lbl = ax.(pName);
             lbl.FontName = style.fontText;
             lbl.FontSize = style.fontSize.axisLabel;
-            lbl.FontWeight = "bold";
+            lbl.FontWeight = style.labelWeight;
             if options.ApplyColors && theme == "light"
                 lbl.Color = labelInk;
             end
@@ -293,8 +300,13 @@ function localStyleAxes(ax, style, options)
     if isprop(ax, "Title") && isvalid(ax.Title)
         ttl = ax.Title;
         ttl.FontName = style.fontText;
-        ttl.FontSize = style.fontSize.title;
-        ttl.FontWeight = "bold";
+        if isprop(ax, "Tag") && string(ax.Tag) == "colorbar_axes"
+            ttl.FontSize = style.fontSize.cbarLabel;
+            ttl.FontWeight = style.labelWeight;
+        else
+            ttl.FontSize = style.fontSize.subplotTitle;
+            ttl.FontWeight = "bold";
+        end
         if options.ApplyColors && theme == "light"
             ttl.Color = labelInk;
         end
@@ -308,7 +320,7 @@ function localStyleAxes(ax, style, options)
         if options.WrapPlainText, localWrapPlainStringProp(sub); end
     end
 
-    % In-axes text annotations (notes/callouts -> 7 pt Bold clamped 6-9 pt)
+    % In-axes text annotations (notes/callouts clamped to context [min, max] pt)
     txtObjs = findall(ax, "Type", "text");
     for k = 1:numel(txtObjs)
         localClampTextObj(txtObjs(k), style, options);
@@ -317,7 +329,7 @@ function localStyleAxes(ax, style, options)
     for k = 1:numel(clObjs)
         if isprop(clObjs(k), "FontName"), clObjs(k).FontName = style.fontText; end
         if isprop(clObjs(k), "FontSize"), clObjs(k).FontSize = style.fontSize.annot; end
-        if isprop(clObjs(k), "FontWeight"), clObjs(k).FontWeight = "bold"; end
+        if isprop(clObjs(k), "FontWeight"), clObjs(k).FontWeight = style.annotWeight; end
     end
 end
 
@@ -329,7 +341,7 @@ function localStyleColorbar(cb, style, options)
     if isprop(cb, "Label") && ~isempty(cb.Label) && isvalid(cb.Label)
         cb.Label.FontName = style.fontText;
         cb.Label.FontSize = style.fontSize.cbarLabel;
-        cb.Label.FontWeight = "bold";
+        cb.Label.FontWeight = style.labelWeight;
     end
     if options.WrapAutoTicks
         localWrapColorbarTicks(cb);

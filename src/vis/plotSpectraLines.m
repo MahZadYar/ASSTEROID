@@ -250,21 +250,21 @@ function key = localExtractMetricKey(tr)
 end
 
 function c = localMetricColor(metricKey)
-%localMetricColor Deterministic OKHSL scientific palette color per metric (dark-bg tuned).
-%   4 primary anchors (Rule 05 OKHSL hue families A/B/C/D):
-%     Abs     -> Series A Blue   (A60 #5d78da)
-%     EF_max  -> Series D Gold   (D70 #c9942c)
-%     EE_V    -> Series C Teal   (C70 #48b2ac)
-%     EE_S    -> Series B Purple (B60 #994ef3)
+%localMetricColor Deterministic OKHSL scientific palette color per metric (STYLE.md §2).
+%   Uniform 60% OKHSL lightness across Series A-D for equal perceptual weight:
+%     Abs     -> Series D Gold   (D60 #a77600)
+%     EF_max  -> Series C Teal   (C60 #27928d)
+%     EE_V    -> Series B Purple (B60 #994ef3)
+%     EE_S    -> Series A Blue   (A60 #5d78da)
     switch lower(string(metricKey))
         case {"abs", "absorptance"}
-            c = [ 93, 120, 218] / 255;   % A60 Blue   (#5d78da)
+            c = [167, 118,   0] / 255;   % D60 Gold   (#a77600)
         case {"ef_max", "e4_max", "m2_max", "e4"}
-            c = [201, 148,  44] / 255;   % D70 Gold   (#c9942c)
+            c = [ 39, 146, 141] / 255;   % C60 Teal   (#27928d)
         case {"ee_v", "ef_vol"}
-            c = [ 72, 178, 172] / 255;   % C70 Teal   (#48b2ac)
-        case {"ee_s", "ef_surf"}
             c = [153,  78, 243] / 255;   % B60 Purple (#994ef3)
+        case {"ee_s", "ef_surf"}
+            c = [ 93, 120, 218] / 255;   % A60 Blue   (#5d78da)
         case {"ecc", "eccheck"}
             c = [235, 179,  79] / 255;   % D80 Light Gold (#ebb34f)
         case {"reflectance", "r"}
@@ -272,16 +272,16 @@ function c = localMetricColor(metricKey)
         case {"transmittance", "t"}
             c = [107, 209, 203] / 255;   % C80 Bright Teal (#6bd1cb)
         case {"m_vol", "m2_vol", "e_vol"}
-            c = [ 39, 146, 141] / 255;   % C60 Deep Teal  (#27928d)
+            c = [173, 135, 237] / 255;   % B70 Soft Purple (#ad87ed)
         case {"m_surf", "m2_surf", "e_surf"}
-            c = [203, 165, 255] / 255;   % B80 Lavender   (#cba5ff)
+            c = [200, 174, 249] / 255;   % B80 Lavender   (#c8aef9)
         otherwise
             % Deterministic hash into secondary OKHSL tones so unknown metrics stay consistent
             extras = [ ...
                 167, 187, 249; ... % A80
                 235, 179,  79; ... % D80
                 107, 209, 203; ... % C80
-                203, 165, 255; ... % B80
+                200, 174, 249; ... % B80
                 190, 190, 190; ... % G80
                 128, 154, 236] / 255; % A70
             ch = double(char(lower(string(metricKey))));
