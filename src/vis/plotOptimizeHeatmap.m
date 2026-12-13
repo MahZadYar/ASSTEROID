@@ -120,8 +120,8 @@ function plotOptimizeHeatmap(results, baseMetric, metricVariant, ax, originalSee
     colormap(ax, cmap);
     cb = colorbar(ax);
     if isDim
-        xlabel(ax, "Laser-Scaled Period " + pubAssteroidMath("\itP/\lambda_L", Weight="bold") + sprintf(" (\\lambda_L = %.0f nm)", lamL));
-        ylabel(ax, "Packing Factor " + pubAssteroidMath("\itD/P", Weight="bold"));
+        xlabel(ax, "Laser-Scaled Period P" + char(771) + "_{\itL}" + sprintf(" (\\lambda_L = %.0f nm)", lamL));
+        ylabel(ax, "Packing Factor " + char(966));
     else
         xlabel(ax, "Period (nm)");
         ylabel(ax, "Radius (nm)");
