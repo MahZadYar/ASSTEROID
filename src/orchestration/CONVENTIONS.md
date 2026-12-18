@@ -29,6 +29,8 @@ Both CLI pipeline scripts and uihtml app backends call the same functions here.
 | **Sampling** | |
 | `adaptiveSamplingConfig.m` | Config builder for adaptive sampling workflow |
 | `runAdaptiveSamplingWorkflow.m` | Adaptive sampling orchestration |
+| `adaptiveSpectralSamplingConfig.m` | Config builder for surrogate-guided adaptive spectral sampling |
+| `runAdaptiveSpectralSamplingWorkflow.m` | Adaptive spectral grid generation & COMSOL export orchestration |
 | **Prediction Vis** | |
 | `predictionVisConfig.m` | Config builder for prediction-visualisation workflow |
 | `runPredictionVisWorkflow.m` | Prediction + visualisation orchestration |

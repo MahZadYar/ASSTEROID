@@ -8,7 +8,8 @@ function [simData, updatedCount] = recomputeDerivedMetrics(simData, cfg, analyte
 %   Inputs:
 %       simData         - SoA struct with spectral fields [N x L].
 %       cfg             - Config struct with fields: laserWavelength, ramanWindow,
-%                         detectShiftWindow, interpResolution, spectralInterpMethod.
+%                         detectShiftWindow, interpResolution, spectralInterpMethod,
+%                         spectralInterpScale ("linear" default | "log10").
 %       analyteSpectrum - Struct with shift_cm, intensity for analyte weighting.
 %       reporter        - ProgressReporter instance.
 %
@@ -76,6 +77,8 @@ function [simData, updatedCount] = recomputeDerivedMetrics(simData, cfg, analyte
     detectShiftWindow = getConfigField(cfg, "detectShiftWindow", true);
     interpResolution = getConfigField(cfg, "interpResolution", 1);
     spectralInterpMethod = getConfigField(cfg, "spectralInterpMethod", "makima");
+    spectralInterpScale  = lower(string(getConfigField(cfg, "spectralInterpScale", "linear")));
+    linearOnlyMetrics    = ["abs", "absorptance", "r", "t", "ecc", "reflectance", "transmittance"];
 
     reporter.start("RecalculateDerived", sprintf("Recomputing derived metrics for %d rows...", nRows));
     for i = 1:nRows
@@ -156,7 +159,8 @@ function [simData, updatedCount] = recomputeDerivedMetrics(simData, cfg, analyte
             if canAvg
                 mv = values(mask);
                 mv = mv(ord);
-                mvDense = interpolateSpectral(rs, mv, shiftDense, spectralInterpMethod);
+                useLogScale = (spectralInterpScale == "log10") && ~ismember(lower(metric), linearOnlyMetrics);
+                mvDense = interpolateSpectral(rs, mv, shiftDense, spectralInterpMethod, useLogScale);
                 if ~all(isnan(mvDense))
                     if isVariantEnabled(metricVariants, metric + "_broad")
                         broadVal = trapz(shiftDense, mvDense) / (shiftDense(end) - shiftDense(1));
@@ -196,7 +200,10 @@ function row = extractRow(array2d, i)
     row = array2d(i, :);
 end
 
-function yq = interpolateSpectral(x, y, xq, method)
+function yq = interpolateSpectral(x, y, xq, method, useLogScale)
+    if nargin < 5
+        useLogScale = false;
+    end
     try
         valid = isfinite(x) & isfinite(y);
         x = x(valid);
@@ -211,17 +218,28 @@ function yq = interpolateSpectral(x, y, xq, method)
             end
             return;
         end
+        applyLog = logical(useLogScale) && all(y > 0);
+        if applyLog
+            yWork = log10(y);
+        else
+            yWork = y;
+        end
         switch lower(string(method))
             case "makima"
-                yq = makima(x, y, xq);
+                yqWork = makima(x, yWork, xq);
             case "pchip"
-                yq = pchip(x, y, xq);
+                yqWork = pchip(x, yWork, xq);
             case "linear"
-                yq = interp1(x, y, xq, "linear", "extrap");
+                yqWork = interp1(x, yWork, xq, "linear", "extrap");
             case "spline"
-                yq = spline(x, y, xq);
+                yqWork = spline(x, yWork, xq);
             otherwise
-                yq = makima(x, y, xq);
+                yqWork = makima(x, yWork, xq);
+        end
+        if applyLog
+            yq = 10 .^ yqWork;
+        else
+            yq = yqWork;
         end
     catch
         yq = nan(size(xq));

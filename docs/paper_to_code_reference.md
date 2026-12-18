@@ -21,7 +21,7 @@ This document extracts the **rationale** and **methodology** of the study (see `
 - ☄️ Unified GUI: `ASSTEROID` / `start_app` ([scripts/apps/assteroid_app.m](scripts/apps/assteroid_app.m)) with decoupled controller architecture in [`src/app/controllers/`](src/app/controllers/)
 - Headless CLI Workflow Runners:
   - 📥 Stage 1 (Import & COMSOL Archive): [scripts/pipeline/run_import_prl_sweep.m](scripts/pipeline/run_import_prl_sweep.m) (`.dat`/`.csv` sweep tables) & [scripts/pipeline/run_export_comsol_h5.m](scripts/pipeline/run_export_comsol_h5.m) / [src/io/exportComsolToH5.m](src/io/exportComsolToH5.m) (headless COMSOL 6.4 LiveLink probe & Option A 3D/2D near-field HDF5 archive)
-  - 🎯 Stage 2 (Sampling): [scripts/sampling/run_AdaptiveParameterSampling.m](scripts/sampling/run_AdaptiveParameterSampling.m)
+  - 🎯 Stage 2 (Sampling): [scripts/sampling/run_AdaptiveParameterSampling.m](scripts/sampling/run_AdaptiveParameterSampling.m) & [scripts/sampling/run_AdaptiveSpectralSampling.m](scripts/sampling/run_AdaptiveSpectralSampling.m) / [src/sampling/generateAdaptiveSpectralGrid.m](scripts/sampling/generateAdaptiveSpectralGrid.m) / [src/sampling/exportAdaptiveSpectralSweepToComsol.m](scripts/sampling/exportAdaptiveSpectralSweepToComsol.m) (surrogate-guided adaptive spectral verification)
   - 🧠 Stage 3 (Train): [scripts/pipeline/run_dnn_pipeline.m](scripts/pipeline/run_dnn_pipeline.m)
   - 🔮 Stage 4 (Predict): [scripts/pipeline/run_prediction_vis.m](scripts/pipeline/run_prediction_vis.m) (internal `db.Pred` dense grids) & [scripts/pipeline/run_predict_vis_sidecar.m](scripts/pipeline/run_predict_vis_sidecar.m) / [src/modeling/predictVisualizationSidecar.m](src/modeling/predictVisualizationSidecar.m) (standalone expanded dual-frame $(P/\lambda_L, D/P)$ & $(P/\lambda_R, D/P)$ visualization sidecar HDF5 exports)
   - 🔍 Stage 5 (Optimize): [scripts/pipeline/run_locate_maxima.m](scripts/pipeline/run_locate_maxima.m)
@@ -210,7 +210,7 @@ See `RamanShift_cm` in [src/orchestration/runImportSweepWorkflow.m](src/orchestr
 Within the Raman window `[shiftMin, shiftMax]`:
 
 - build `shiftDense = linspace(shiftMin, shiftMax, interpSamples)`
-- interpolate using `makima`
+- interpolate using selectable `spectralInterpMethod` (`"makima"` default | `"spline"` | `"pchip"` | `"linear"`) and optional `spectralInterpScale` (`"linear"` default | `"log10"`, keeping bounded channels `Abs`/`R`/`T`/`ECC` strictly linear)
 - integrate using `trapz`
 - store the derived scalars (`*_laser`, `*_broad` / `*_avg`, active `*_analyte`, and per-analyte `*_<KEY>`, with backward-compatible `*_analyte_<KEY>` read fallback) per geometry
 
@@ -344,6 +344,7 @@ Code implementation:
   - the integrated scalar benchmarks ($\mathrm{Abs}^L$, $\mathrm{EF}_{\max}^L$, $\mathrm{EE}_S^L$, $\mathrm{EE}_V^L$, $\mathrm{EE}_S^{\text{broad}}$, $\mathrm{EE}_V^{\text{broad}}$, $\mathrm{EE}_S^{\text{analyte}}$, $\mathrm{EE}_V^{\text{analyte}}$, plus any `EE_*_<KEY>` or legacy `EE_*_analyte_<KEY>` auto-discovered from `db.Optima.optimizedMetric`), computed from FEM and surrogate spectra on the same grid with the same `recomputeDerivedMetrics` integration, Raman window (`db.Optima.Sim.StokesWindow`), and analyte library; median/max absolute percentage error and Spearman $\rho$ over unique geometries;
   - basin-ranking agreement per optimized metric: Spearman $\rho_{\text{basin}}$, top-basin agreement and regret $= (\mathrm{EE}^{\text{FEM}}_{\text{best}} - \mathrm{EE}^{\text{FEM}}_{\text{surrogate pick}}) / \mathrm{EE}^{\text{FEM}}_{\text{best}}$.
 - Tier 3 (RoI, holdout geometries within $R_{\text{roi}} = 20\text{ nm}$ of an optimum) evaluates optima sharing one geometry once and normalizes NRMSE by the global test range of each channel.
+- **Surrogate-guided adaptive spectral verification (`v7.7.0`):** [src/sampling/generateAdaptiveSpectralGrid.m](src/sampling/generateAdaptiveSpectralGrid.m) (orchestrated by [src/orchestration/adaptiveSpectralSamplingConfig.m](src/orchestration/adaptiveSpectralSamplingConfig.m) and [src/orchestration/runAdaptiveSpectralSamplingWorkflow.m](src/orchestration/runAdaptiveSpectralSamplingWorkflow.m); CLI [scripts/sampling/run_AdaptiveSpectralSampling.m](scripts/sampling/run_AdaptiveSpectralSampling.m)) constructs minimal non-uniform COMSOL wavelength lists via curvature-seeded de Boor empirical error equidistribution and binary search over the minimal Stokes knot count $M^*$ using `spline` in `log10` space over $[100, 4200]\,\text{cm}^{-1}$ (default `TolPct = 0.5%` on `EE_V`, `AbsTolPP = 1.0 pp` on `Abs`, standalone `785 nm` laser anchor placed strictly at index 1 for COMSOL `withsol`, optional water-filling `MaxGapCm1`, optional `StepHalvingWindow` midpoint refinement, and legacy `greedy_prune` mode). Exported via [src/sampling/exportAdaptiveSpectralSweepToComsol.m](src/sampling/exportAdaptiveSpectralSweepToComsol.m) as `*_wave_plist.txt`, `*_comsol_param.txt`, optional `*_step_halving_plist.txt`, and `*_manifest.{json,mat}`.
 
 ## 9) Units and common pitfalls
 

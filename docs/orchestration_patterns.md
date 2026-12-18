@@ -52,6 +52,7 @@ flowchart LR
 | 💾 Stage 0 | Master Database Management | `DatabaseEngine(workDir)` | `DatabaseController` / `DatabaseEngine` | `database_tab.html` Tree Inspector |
 | 📥 Stage 1 | Ingestion & Sweep QA | `importSweepConfig` | `runImportSweepWorkflow` / `ImportController` | `visualizeImportSummary` |
 | 🎯 Stage 2 | Adaptive Sampling | `adaptiveSamplingConfig` | `runAdaptiveSamplingWorkflow` / `SamplingController` | 2D Density & Curvature Overlay |
+| 🎯 Stage 2b | Adaptive Spectral Sampling | `adaptiveSpectralSamplingConfig` | `runAdaptiveSpectralSamplingWorkflow` | `exportAdaptiveSpectralSweepToComsol` |
 | 🧠 Stage 3 | DNN Training | `trainingConfig` | `runTrainingWorkflow` / `TrainingController` | Real-time Loss & Validation Curves |
 | 🔮 Stage 4 | Prediction & Landscape | `predictionVisConfig` | `runPredictionVisWorkflow` / `PredictionController` | Sub-nm Metric Contour Maps |
 | 🔍 Stage 5 | Maxima Localization | `localizeMaximaConfig` | `runLocalizationWorkflow` / `OptimizeController` | `visualizeMaximaResults` / Trajectories |

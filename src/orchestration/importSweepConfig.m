@@ -30,6 +30,7 @@ function cfg = importSweepConfig(options)
 %       DetectShiftWindow    (1,1) logical — Auto-detect shift window from data
 %       InterpResolution     (1,1) double  — Dense interpolation resolution (1/cm)
 %       SpectralInterpMethod (1,1) string  — "makima" | "pchip" | "linear" | "spline"
+%       SpectralInterpScale  (1,1) string  — "linear" (default) | "log10"
 %       WavelengthTolerance  (1,1) double  — Spectral wavelength match tolerance in nm (default: 1e-4)
 %       GeometryTolerance    (1,1) double  — Geometry coordinate match tolerance in nm (default: 1e-3)
 %
@@ -82,6 +83,8 @@ arguments
     options.InterpResolution    (1,1) double {mustBePositive} = 1
     options.SpectralInterpMethod (1,1) string {mustBeMember(options.SpectralInterpMethod, ...
                                     ["makima", "pchip", "linear", "spline"])} = "makima"
+    options.SpectralInterpScale  (1,1) string {mustBeMember(options.SpectralInterpScale, ...
+                                    ["linear", "log10"])} = "linear"
     options.WavelengthTolerance (1,1) double {mustBePositive} = 1e-4
     options.GeometryTolerance   (1,1) double {mustBePositive} = 1e-3
 
@@ -135,6 +138,7 @@ end
     cfg.detectShiftWindow   = options.DetectShiftWindow;
     cfg.interpResolution    = options.InterpResolution;
     cfg.spectralInterpMethod = options.SpectralInterpMethod;
+    cfg.spectralInterpScale  = options.SpectralInterpScale;
     cfg.wavelengthTolerance = options.WavelengthTolerance;
     cfg.geometryTolerance   = options.GeometryTolerance;
 
