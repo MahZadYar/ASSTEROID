@@ -34,7 +34,10 @@ function femReport = computeOptimaFemVerificationMetrics(model, dbOptima, option
 %     LaserWavelength      - nm; default: db.Optima.Sim.LaserWl (else 785)
 %     RamanWindow          - [min max] cm^-1; default: db.Optima.Sim.StokesWindow
 %     InterpResolution     - cm^-1 (default 1)
-%     SpectralInterpMethod - "makima" (default)
+%     SpectralInterpMethod - "" (auto from branch metadata, else "makima")
+%                            | "makima" | "pchip" | "linear" | "spline"
+%     SpectralInterpScale  - "" (auto from branch metadata, else "linear")
+%                            | "linear" | "log10"
 %     LambdaMatchTolNm     - training-grid match tolerance in nm (default 0.05)
 %     Verbose              - print summary (default true)
 %
@@ -60,7 +63,8 @@ arguments
     options.LaserWavelength (1,1) double = NaN
     options.RamanWindow double = []
     options.InterpResolution (1,1) double {mustBePositive} = 1
-    options.SpectralInterpMethod (1,1) string = "makima"
+    options.SpectralInterpMethod (1,1) string {mustBeMember(options.SpectralInterpMethod, ["", "makima", "pchip", "linear", "spline"])} = ""
+    options.SpectralInterpScale (1,1) string {mustBeMember(options.SpectralInterpScale, ["", "linear", "log10"])} = ""
     options.LambdaMatchTolNm (1,1) double {mustBePositive} = 0.05
     options.Verbose (1,1) logical = true
 end
@@ -75,7 +79,8 @@ if ~isstruct(dbOptima) || ~isfield(dbOptima, "Sim") || ~isstruct(dbOptima.Sim) .
 end
 branch = dbOptima.Sim;
 metaFields = ["Source", "Parent", "Method", "ModelRef", "Resolution", "SourceFiles", ...
-              "TrainDataRef", "LaserWl", "StokesWindow", "Shifts", "AnalyteSpectrum", "AnalyteShifts"];
+              "TrainDataRef", "LaserWl", "StokesWindow", "Shifts", "AnalyteSpectrum", "AnalyteShifts", ...
+              "SpectralInterpMethod", "SpectralInterpScale", "ComsolModelVersion", "SamplingStrategy"];
 fem = struct();
 for fn = string(fieldnames(branch))'
     if ~ismember(fn, metaFields)
@@ -324,9 +329,27 @@ if isempty(analyteLib)
     end
 end
 
+interpMethod = lower(string(options.SpectralInterpMethod));
+if strlength(interpMethod) == 0
+    if isfield(branch, "SpectralInterpMethod") && strlength(string(branch.SpectralInterpMethod)) > 0
+        interpMethod = lower(string(branch.SpectralInterpMethod));
+    else
+        interpMethod = "makima";
+    end
+end
+interpScale = lower(string(options.SpectralInterpScale));
+if strlength(interpScale) == 0
+    if isfield(branch, "SpectralInterpScale") && strlength(string(branch.SpectralInterpScale)) > 0
+        interpScale = lower(string(branch.SpectralInterpScale));
+    else
+        interpScale = "linear";
+    end
+end
+
 derivedCfg = importSweepConfig(LaserWavelength=laserWl, RamanWindow=ramanWindow, ...
     DetectShiftWindow=detectWindow, InterpResolution=options.InterpResolution, ...
-    SpectralInterpMethod=options.SpectralInterpMethod, AnalyteLibrary=analyteLib);
+    SpectralInterpMethod=interpMethod, SpectralInterpScale=interpScale, ...
+    AnalyteLibrary=analyteLib);
 silentRep = ProgressReporter.silent();
 [femDerived, ~]  = recomputeDerivedMetrics(femSpec, derivedCfg, analyte, silentRep);
 [predDerived, ~] = recomputeDerivedMetrics(pred, derivedCfg, analyte, silentRep);
@@ -412,6 +435,8 @@ femReport.numWavelengthsMedian = median(sum(isfinite(lambdaNm(uniqueRows, :)), 2
 femReport.numTrainLambda       = numel(trainLambda);
 femReport.laserWavelength      = laserWl;
 femReport.ramanWindow          = ramanWindow;
+femReport.spectralInterpMethod = interpMethod;
+femReport.spectralInterpScale  = interpScale;
 femReport.femData              = femDerived;
 femReport.predData             = predDerived;
 femReport.latexTable           = buildLatex(femReport);
@@ -429,6 +454,7 @@ function r = emptyReport()
     r = struct("available", false, "message", "", "numOptimaRows", 0, "numVerified", 0, ...
         "numUniqueGeometries", 0, "numWavelengthsMedian", 0, "numTrainLambda", 0, ...
         "laserWavelength", NaN, "ramanWindow", [NaN NaN], ...
+        "spectralInterpMethod", "", "spectralInterpScale", "", ...
         "spectral", table(), "spectralSummary", table(), "scalar", table(), ...
         "perOptimum", table(), "basinRanking", table(), ...
         "femData", struct(), "predData", struct(), "latexTable", "", "summaryText", "");
