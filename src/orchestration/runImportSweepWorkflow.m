@@ -762,14 +762,6 @@ function [shiftDense, dense] = computeDenseShiftCurve(RamanShift_cm, mask, shift
     dense = safeInterpolate(rs, data, shiftDense, interpMethod);
 end
 
-function val = computeAnalyteVariant(RamanShift_cm, mask, shiftMin, shiftMax, ...
-        interpSamples, spectralData, analyteSpectrum, interpMethod)
-    %computeAnalyteVariant Analyte-weighted spectral average.
-    [shiftDense, dense] = computeDenseShiftCurve( ...
-        RamanShift_cm, mask, shiftMin, shiftMax, interpSamples, spectralData, interpMethod);
-    val = computeAnalyteWeightedMetric(shiftDense, dense, analyteSpectrum);
-end
-
 function dense = safeInterpolate(rs, data, shiftDense, method)
     %safeInterpolate Interpolate with selected method and NaN fallback.
     try

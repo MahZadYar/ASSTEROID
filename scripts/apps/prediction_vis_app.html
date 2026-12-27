@@ -522,10 +522,10 @@
             lambdaLaser: 785,
             pLimits: [400, 1400],
             rLimits: [10, 500],
-            stokesShiftLimits: [100, 3600],
+            stokesShiftLimits: [100, 4200],
             stokesShiftResolution: 5,
             linkMetricsToGrid: true,
-            metricsShiftLimits: [100, 3600],
+            metricsShiftLimits: [100, 4200],
             colormapInverted: true,
             logScale: false,
             showGrid: true,
@@ -836,7 +836,7 @@
                 minInput.disabled = false;
                 maxInput.disabled = false;
                 // Seed with current grid values if metrics fields are still at defaults
-                if (parseFloat(minInput.value) === 100 && parseFloat(maxInput.value) === 3600) {
+                if (parseFloat(minInput.value) === 100 && parseFloat(maxInput.value) === 4200) {
                     minInput.value = document.getElementById('stokesMin').value;
                     maxInput.value = document.getElementById('stokesMax').value;
                 }
@@ -1082,7 +1082,7 @@
                         <div class="file-input-group">
                             <input type="number" id="stokesMin" value="100" min="-1000" max="10000">
                             <span style="color: var(--text-muted);">to</span>
-                            <input type="number" id="stokesMax" value="3600" min="0" max="15000">
+                            <input type="number" id="stokesMax" value="4200" min="0" max="15000">
                         </div>
                     </div>
                     <div class="form-group horizontal" style="margin-top: 4px;">
@@ -1096,7 +1096,7 @@
                         <div class="file-input-group">
                             <input type="number" id="metricsShiftMin" value="100" min="0" max="10000" disabled>
                             <span style="color: var(--text-muted);">to</span>
-                            <input type="number" id="metricsShiftMax" value="3600" min="0" max="15000" disabled>
+                            <input type="number" id="metricsShiftMax" value="4200" min="0" max="15000" disabled>
                         </div>
                     </div>
                     <button class="btn btn-success" onclick="generatePredictions()">Generate Predictions</button>
@@ -1189,7 +1189,7 @@
                             <div class="control-panel-title">Stokes Shift Slice</div>
                             <div class="form-group">
                                 <label>Stokes Shift (cm⁻¹)</label>
-                                <input type="range" id="sliceStokes" min="100" max="3600" value="1000" step="10" oninput="document.getElementById('sliceStokesValue').textContent = this.value + ' cm⁻¹'; updateSlice();">
+                                <input type="range" id="sliceStokes" min="100" max="4200" value="1000" step="10" oninput="document.getElementById('sliceStokesValue').textContent = this.value + ' cm⁻¹'; updateSlice();">
                                 <span class="range-value" id="sliceStokesValue">1000 cm⁻¹</span>
                             </div>
                         </div>

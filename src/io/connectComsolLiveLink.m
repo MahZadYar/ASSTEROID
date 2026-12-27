@@ -129,7 +129,6 @@ function [session, model] = connectComsolLiveLink(options)
 end
 
 function tf = tryMphStart(host, port, comsolRoot, username, password)
-    tf = false;
     try
         if strlength(username) > 0
             mphstart(char(host), port, char(comsolRoot), char(username), char(password));

@@ -16,8 +16,6 @@ function targetNames = discoverModelTargetMetrics(db, model)
         model = []
     end
 
-    raw = string.empty;
-
     % 1. Active in-session model struct (highest priority)
     raw = localExtractTargets(model);
 

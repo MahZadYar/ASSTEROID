@@ -229,7 +229,7 @@ function setup(htmlComponent) {
             }
             appendLog("Found latest checkpoint: " + d.filePath + (d.infoStr ? " [" + d.infoStr + "]" : ""));
         } else {
-            appendLog("No recent checkpoints found on disk in C:\\tmp\\DNNCheckPoints\\ or project DNNCheckpoints/.");
+            appendLog("No recent checkpoints found on disk in temp ASSTEROID_DNNCheckPoints/ or project DNNCheckpoints/.");
             if (badge) {
                 badge.innerHTML = "&#10007; No checkpoints found on disk";
                 badge.style.color = "var(--error)";
@@ -598,7 +598,7 @@ function runTraining() {
     setStatus("running", "Training...");
 
     // Reset epoch progress and metric pills
-    var maxEp = num("maxEpochs") || 10000;
+    var maxEp = num("maxEpochs") || 2150;
     var epLbl = document.getElementById("epochProgressLabel");
     if (epLbl) epLbl.textContent = "Epoch: 0 / " + maxEp;
     var pctLbl = document.getElementById("epochPercentLabel");
@@ -1098,7 +1098,7 @@ document.addEventListener("DOMContentLoaded", function() {
     <div class="stage-header stage-header-inline">
         <div class="stage-title-group">
             <h2>🧠 Stage 3 — DNN Training</h2>
-            <span class="v7-version-pill">v7.0</span>
+            <span class="v8-version-pill">v8.0.0</span>
         </div>
         <div class="stage-actions">
             <button class="btn-header highlight" id="btnHeaderEvalModel" onclick="evaluateMetricsNow()" title="Evaluate performance metrics from current DB Model">&#128202; Eval DB Model</button>
@@ -1220,7 +1220,7 @@ document.addEventListener("DOMContentLoaded", function() {
             <div class="field">
                 <label for="featureSchema">Input Feature Schema</label>
                 <select id="featureSchema" onchange="toggleFeatureSchema()">
-                    <option value="v4_ray" selected>v4 Co-Moving Ray Invariants (9D, shared Pump/Stokes frames + zero-origin shift) — default</option>
+                    <option value="v4_ray" selected>v4 Co-Moving Ray Invariants (9D, Static Laser / Co-Moving Scattering frames + zero-origin shift) — default</option>
                     <option value="v3_physics">v3 Physics-Informed Invariants (8D, log lateral gap, no redundant h/λ) — v6.3</option>
                     <option value="v2_physics">v2 Physics-Informed Invariants (linear g_norm, optional h/λ)</option>
                     <option value="v1_legacy">v1 Legacy (Dimensionless ratios: p/λ, r/λ, p/r)</option>
@@ -1343,7 +1343,7 @@ document.addEventListener("DOMContentLoaded", function() {
             <div class="field">
                 <label>Backbone Architecture</label>
                 <select id="architecture" onchange="toggleArchitectureMode()">
-                    <option value="ray_tensor" selected>Co-Moving Dual-Frame Ray Tensor Network (ray_tensor, v7.3 default)</option>
+                    <option value="ray_tensor" selected>Co-Moving Dual-Frame Ray Tensor Network (ray_tensor, v8.0 default)</option>
                     <option value="gs_tensor">Geometry–Spectrum Factorized Tensor Network (gs_tensor, v6.3)</option>
                     <option value="lean_resnet">Lean Residual MLP (lean_resnet, gs_tensor ablation without geometry gates)</option>
                     <option value="tensor_resnet">Legacy: Low-Rank Tensor-Product ResNet (tensor_resnet, ≤ v6.2)</option>
@@ -1476,7 +1476,7 @@ document.addEventListener("DOMContentLoaded", function() {
             <div class="field-row">
                 <div class="field">
                     <label>Max Epochs</label>
-                    <input type="number" id="maxEpochs" value="10000" step="1000" min="1">
+                    <input type="number" id="maxEpochs" value="2150" step="50" min="1">
                 </div>
                 <div class="field">
                     <label>Mini-Batch Size</label>
@@ -1485,7 +1485,7 @@ document.addEventListener("DOMContentLoaded", function() {
             </div>
             <div class="field">
                 <label>Learning Rate</label>
-                <input type="number" id="learningRate" value="0.00001" step="0.000001" min="0">
+                <input type="number" id="learningRate" value="0.001" step="0.0001" min="0">
             </div>
             <div class="field-row">
                 <div class="field">
@@ -1521,9 +1521,9 @@ document.addEventListener("DOMContentLoaded", function() {
                     <select id="learnRateSchedule">
                         <option value="cosine">Cosine</option>
                         <option value="none">None</option>
-                        <option value="piecewise">Piecewise</option>
+                        <option value="piecewise" selected>Piecewise</option>
                         <option value="warmup">Warmup</option>
-                        <option value="polynomial" selected>Polynomial</option>
+                        <option value="polynomial">Polynomial</option>
                         <option value="exponential">Exponential</option>
                         <option value="cyclical">Cyclical</option>
                     </select>
@@ -1540,13 +1540,13 @@ document.addEventListener("DOMContentLoaded", function() {
                 </div>
                 <div class="field">
                     <label>LR Drop Period</label>
-                    <input type="number" id="learnRateDropPeriod" value="5" step="1" min="1">
+                    <input type="number" id="learnRateDropPeriod" value="50" step="5" min="1">
                 </div>
             </div>
             <div class="field-row">
                 <div class="field">
                     <label>Grad Clip Threshold</label>
-                    <input type="number" id="gradientThreshold" value="" step="0.1" min="0" placeholder="inf">
+                    <input type="number" id="gradientThreshold" value="1" step="0.1" min="0" placeholder="inf">
                 </div>
                 <div class="field">
                     <label>Grad Clip Method</label>
@@ -1827,7 +1827,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         <!-- Epoch-based progress counter & percentage -->
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; font-size:11px;">
-            <span id="epochProgressLabel" style="font-weight:600; color:var(--text-primary);">Epoch: 0 / 10000</span>
+            <span id="epochProgressLabel" style="font-weight:600; color:var(--text-primary);">Epoch: 0 / 2150</span>
             <span id="epochPercentLabel" style="font-weight:700; color:var(--accent);">0.0%</span>
         </div>
         <div class="progress-bar-container" style="height:12px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px solid var(--border); overflow:hidden;">

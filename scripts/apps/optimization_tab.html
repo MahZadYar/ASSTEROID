@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>ASSTEROID v7.0 — Stage 5 Optimization</title>
+<title>ASSTEROID v8.0.0 — Stage 5 Optimization</title>
 <link rel="stylesheet" href="shared/css/assteroid_tokens.css">
 <link rel="stylesheet" href="shared/css/assteroid_components.css">
 <script src="shared/js/matlab_bridge.js"></script>
@@ -610,8 +610,8 @@ function collectConfig() {
         radiusMin: num("radiusMin"),
         radiusMax: num("radiusMax"),
         pLamMin: num("optPLamMin") || 0.70,
-        pLamMax: num("optPLamMax") || 1.78,
-        dpMin: num("optDPMin") || 0.19,
+        pLamMax: num("optPLamMax") || 1.80,
+        dpMin: num("optDPMin") || 0.10,
         dpMax: num("optDPMax") || 0.98,
         numPLam: Math.max(2, Math.round(num("optNumPLam") || 240)),
         numDP: Math.max(2, Math.round(num("optNumDP") || 180)),
@@ -764,8 +764,8 @@ function updateOptDimPreviewHint() {
     if (!hint) return;
     var lamL = num("laserWavelength") || 785;
     var uMin = num("optPLamMin") || 0.70;
-    var uMax = num("optPLamMax") || 1.78;
-    var phiMin = num("optDPMin") || 0.19;
+    var uMax = num("optPLamMax") || 1.80;
+    var phiMin = num("optDPMin") || 0.10;
     var phiMax = num("optDPMax") || 0.98;
     var nU = Math.max(2, Math.round(num("optNumPLam") || 240));
     var nPhi = Math.max(2, Math.round(num("optNumDP") || 180));
@@ -1704,7 +1704,7 @@ function toggleAllDbOptima(masterCb) {
     <header class="stage-header">
         <div class="stage-title-group">
             <h2>🔍 Stage 5 — Optimization</h2>
-            <span class="v7-version-pill">v7.0</span>
+            <span class="v8-version-pill">v8.0.0</span>
         </div>
         <div class="stage-actions">
             <button class="btn-header" onclick="window.htmlComponent.sendEventToMATLAB('RefreshDbState',{})">&#8635; Refresh</button>

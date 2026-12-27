@@ -45,7 +45,7 @@ function s = walkH5Group(groupInfo, s, h5File)
         val = attr.Value;
         
         % Convert HDF5 strings to MATLAB strings
-        if ischar(val) || iscellstr(val)
+        if ischar(val) || iscellstr(val) || isstring(val)
             val = string(val);
         end
         
@@ -69,7 +69,7 @@ function s = walkH5Group(groupInfo, s, h5File)
             val = h5read(char(h5File), char(path));
             
             % Convert HDF5 strings to MATLAB strings
-            if ischar(val) || iscellstr(val)
+            if ischar(val) || iscellstr(val) || isstring(val)
                 val = string(val);
             end
             

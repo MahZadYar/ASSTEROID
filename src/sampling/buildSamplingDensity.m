@@ -182,10 +182,6 @@ end
 end
 
 %% ========================================================================
-function normalized = normalizeRange(values)
-% normalizeRange  Normalize values to [0, 1] range across all elements.
-normalized = normalizeInRegion(values, true(size(values)));
-end
 
 %% ========================================================================
 function d = evaluateDensity(interpolant, p, r)

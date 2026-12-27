@@ -23,7 +23,6 @@ classdef DatabaseController < handle
 
         function handleEvent(obj, eventName, eventData)
         % HANDLEEVENT Dispatch events received from database_tab.html.
-            src = obj.htmlComponent;
             fig_ = obj.fig;
             sess = obj.session;
 
@@ -315,7 +314,6 @@ classdef DatabaseController < handle
         function resolvedPath = loadBranch(obj, branchName, filePath)
         % LOADBRANCH Load a file or built-in preset into a database branch.
             sess = obj.session;
-            fig_ = obj.fig;
             branchName = string(branchName);
             fpStr = strtrim(string(filePath));
 
@@ -576,7 +574,6 @@ classdef DatabaseController < handle
                     msg = ""; if isfield(payload, "message"), msg = payload.message; end
                     try obj.fig.UserData.app.updateProgress(pct, msg, "Stage 0 — Database"); catch; end
                 elseif (strcmp(eventName, "Error") || strcmp(eventName, "ExportComplete") || strcmp(eventName, "SaveComplete") || strcmp(eventName, "LoadComplete"))
-                    lvl = "info";
                     if strcmp(eventName, "Error"), lvl = "error";
                     else, lvl = "success"; end
                     try obj.fig.UserData.app.logMessage(string(payload), lvl, "Stage 0 — Database"); catch; end
@@ -617,7 +614,7 @@ classdef DatabaseController < handle
             node = struct('name', string(name), 'type', '', 'size', '', ...
                           'value', '', 'children', {{}});
 
-            if isstruct(val) && numel(val) == 1
+            if isstruct(val) && isscalar(val)
                 node.type = 'struct';
                 fns = fieldnames(val);
                 node.size = sprintf('1×1 struct (%d fields)', numel(fns));

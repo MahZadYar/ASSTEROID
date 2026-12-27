@@ -182,7 +182,7 @@ end
 end
 
 %% ========================================================================
-function metrics = queryPredictorAtPoints(predictor, points, samples, cfg, reporter)
+function metrics = queryPredictorAtPoints(predictor, points, samples, ~, reporter)
     %queryPredictorAtPoints  Evaluate predictor at generated sample coordinates.
     %
     %   For each new point, queries the predictor's averaged metric values.

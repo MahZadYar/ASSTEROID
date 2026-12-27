@@ -14,7 +14,7 @@ function exportDatabaseToHDF5(db, h5File)
 %       h5File - string, path to output .h5 file
 %
 %   Example:
-%       exportDatabaseToHDF5(db, "sers_database.h5");
+%       exportDatabaseToHDF5(db, "REE-AuNPoM-Hex_dataset.h5");
 %
 %   See also: importDatabaseFromHDF5, createDatabaseStruct
 
@@ -28,8 +28,8 @@ function exportDatabaseToHDF5(db, h5File)
         delete(h5File);
     end
 
-    % Create root group implicitly by writing to it
-    % Walk the struct recursively
+    % Stamp root software version attribute and walk the struct recursively
+    writeAttribute(h5File, "/", "software_version", "ASSTEROID v" + assteroidVersion());
     walkStruct(db, "/", h5File);
     
     fprintf('Successfully exported database to %s\n', h5File);

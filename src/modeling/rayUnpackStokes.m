@@ -1,5 +1,5 @@
 function Y = rayUnpackStokes(X)
-%rayUnpackStokes Extract the co-moving Stokes frame (t=2) from 'CBT'/'CTB' to [C x B] 'CB'.
+%rayUnpackStokes Extract the co-moving Scattering frame (t=2) from 'CBT'/'CTB' to [C x B] 'CB'.
 %   Defined as a standalone file so saved dlnetwork checkpoints serialize cleanly.
 
 raw = stripdims(X);

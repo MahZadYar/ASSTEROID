@@ -702,7 +702,7 @@ classdef SamplingController < handle
                     msg = ""; if isfield(payload, "message"), msg = payload.message; end
                     try obj.fig.UserData.app.updateProgress(pct, msg, "Stage 2 — Sampling"); catch; end
                 elseif (strcmp(eventName, "Error") || strcmp(eventName, "Warning")) && (ischar(payload) || isstring(payload))
-                    lvl = "info"; if strcmp(eventName, "Error"), lvl = "error"; else, lvl = "warning"; end
+                    if strcmp(eventName, "Error"), lvl = "error"; else, lvl = "warning"; end
                     try obj.fig.UserData.app.logMessage(string(payload), lvl, "Stage 2 — Sampling"); catch; end
                 elseif strcmp(eventName, "SamplingComplete")
                     sMsg = "Sampling complete.";

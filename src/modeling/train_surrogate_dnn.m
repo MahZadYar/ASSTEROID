@@ -37,9 +37,9 @@ function model = train_surrogate_dnn(dataset, options)
 
 arguments
     dataset struct {mustBeDatasetStruct(dataset)}
-    options.MaxEpochs (1,1) uint32 {mustBePositive} = 10000
+    options.MaxEpochs (1,1) uint32 {mustBePositive} = 2150
     options.MiniBatchSize (1,1) uint32 {mustBePositive} = 1024
-    options.LearningRate (1,1) double {mustBePositive} = 1e-5
+    options.LearningRate (1,1) double {mustBePositive} = 1e-3
     options.Layers = []
     options.NetworkConfig (1,1) struct = struct()
     options.TargetLossWeights (1,:) double = []
@@ -47,10 +47,10 @@ arguments
     options.Optimizer (1,1) string = "adam"
     options.LossFunction (1,1) string = "mse"
     options.SampleWeighting (1,1) string {mustBeMember(options.SampleWeighting, ["none", "idw"])} = "none"
-    options.LearnRateSchedule (1,1) string = "polynomial"
+    options.LearnRateSchedule (1,1) string = "piecewise"
     options.LearnRateDropFactor (1,1) double = 0.85
-    options.LearnRateDropPeriod (1,1) double {mustBePositive, mustBeInteger} = 5
-    options.GradientThreshold (1,1) double = inf
+    options.LearnRateDropPeriod (1,1) double {mustBePositive, mustBeInteger} = 50
+    options.GradientThreshold (1,1) double = 1.0
     options.GradientThresholdMethod (1,1) string = "l2norm"
     options.L2Regularization (1,1) double {mustBeNonnegative} = 0.0001
     options.Momentum (1,1) double = 0.9
@@ -147,9 +147,6 @@ if ~isfinite(opts.ValidationFrequency) || opts.ValidationFrequency < 1
     nTrain = size(dataset.XTrain, 1);
     opts.ValidationFrequency = max(1, floor(nTrain / opts.MiniBatchSize));
 end
-
-requiredFields = {'normalize','denormalize','XTrain','YTrain','XValidation', ...
-    'YValidation','XTest','YTest'};
 
 XTrain = dataset.normalize(dataset.XTrain);
 YTrain = normalizeTargets(dataset);
@@ -416,7 +413,7 @@ if strlength(opts.CheckpointPath) > 0 && isfinite(opts.CheckpointFrequency) && o
     
     if isOneDrive
         % OneDrive path - use local temp directory for training, copy back after
-        localCheckpointDir = "C:/tmp/DNNCheckPoints";
+        localCheckpointDir = string(fullfile(tempdir, "ASSTEROID_DNNCheckPoints"));
         if isfolder(localCheckpointDir)
             % Safeguard: preserve any existing checkpoints before clearing
             oldCheckpoints = dir(fullfile(localCheckpointDir, "*.mat"));
@@ -434,8 +431,8 @@ if strlength(opts.CheckpointPath) > 0 && isfinite(opts.CheckpointFrequency) && o
                         end
                     end
                 end
-                % 2. Archive to C:/tmp/DNNCheckPoints_archive/<timestamp>
-                archiveDir = fullfile("C:/tmp/DNNCheckPoints_archive", ...
+                % 2. Archive to <tempdir>/ASSTEROID_DNNCheckPoints_archive/<timestamp>
+                archiveDir = fullfile(tempdir, "ASSTEROID_DNNCheckPoints_archive", ...
                     string(datetime("now", "Format", "yyyyMMdd_HHmmss")));
                 try
                     mkdir(archiveDir);
@@ -624,7 +621,7 @@ if opts.Verbose
     fprintf('  Evaluating on validation set...\n');
 end
 valCount = size(YValidation, 1);
-[YPredValidationNorm, YPredValidationRaw, valMetricsPerTarget, valMetricsAggregate, valLossPerTarget, valRmseLog, valRmseRaw] = ...
+[YPredValidationNorm, ~, valMetricsPerTarget, valMetricsAggregate, valLossPerTarget, valRmseLog, valRmseRaw] = ...
     evaluateModelSplit(net, XValidation, YValidation, dataset, opts.MiniBatchSize, numTargets, metricsList);
 valLossAggregate = mean(valLossPerTarget, 'omitnan');
 
@@ -633,7 +630,7 @@ if opts.Verbose
     fprintf('  Evaluating on test set...\n');
 end
 testCount = size(YTest, 1);
-[YPredTestNorm, YPredTestRaw, testMetricsPerTarget, testMetricsAggregate, testLossPerTarget, testRmseLog, testRmseRaw] = ...
+[YPredTestNorm, ~, testMetricsPerTarget, testMetricsAggregate, testLossPerTarget, testRmseLog, testRmseRaw] = ...
     evaluateModelSplit(net, XTest, YTest, dataset, opts.MiniBatchSize, numTargets, metricsList);
 testLossAggregate = mean(testLossPerTarget, 'omitnan');
 
@@ -1491,7 +1488,7 @@ end
 end
 
 function [YPredNorm, YPredRaw, metricsPerTarget, metricsAggregate, lossPerTarget, rmseLog, rmseRaw] = ...
-    evaluateModelSplit(net, XData, YDataNorm, dataset, miniBatchSize, numTargets, metricsList)
+    evaluateModelSplit(net, XData, YDataNorm, dataset, ~, numTargets, metricsList)
 % Evaluate model on a data split and return predictions and metrics
 %
 % This helper consolidates the redundant evaluation code for validation and test splits.

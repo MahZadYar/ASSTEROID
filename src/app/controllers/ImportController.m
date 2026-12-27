@@ -478,7 +478,6 @@ classdef ImportController < handle
         end
 
         function analyteFile = resolveAnalyteFile(obj)
-            analyteFile = "";
             if ~isempty(obj.fig) && isvalid(obj.fig) && isfield(obj.fig.UserData, "app") ...
                     && isfield(obj.fig.UserData.app, "resolveAnalyteFile")
                 analyteFile = obj.fig.UserData.app.resolveAnalyteFile();
@@ -547,7 +546,6 @@ classdef ImportController < handle
                     msg = ""; if isfield(payload, "message"), msg = payload.message; end
                     try obj.fig.UserData.app.updateProgress(pct, msg, "Stage 1 — Import"); catch; end
                 elseif contains(lower(eventName), "error") || contains(lower(eventName), "complete")
-                    lvl = "info";
                     if contains(lower(eventName), "error"), lvl = "error";
                     else, lvl = "success"; end
                     try obj.fig.UserData.app.logMessage(string(payload), lvl, "Stage 1 — Import"); catch; end

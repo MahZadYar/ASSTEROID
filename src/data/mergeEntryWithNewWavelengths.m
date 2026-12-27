@@ -243,7 +243,6 @@ function [mergedEntry, isUpdated] = mergeEntryWithNewWavelengths(oldEntry, newEn
 
 
     %% 7. Laser wavelength & Raman shift recomputation
-    laserWl_nm = NaN;
     if isfield(oldEntry, "LaserWl") && ~isempty(oldEntry.LaserWl) && isfinite(oldEntry.LaserWl(1))
         laserWl_nm = double(oldEntry.LaserWl(1));
     elseif isfield(newEntry, "LaserWl") && ~isempty(newEntry.LaserWl) && isfinite(newEntry.LaserWl(1))

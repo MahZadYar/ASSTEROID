@@ -75,7 +75,7 @@ function cfg = localizeMaximaConfig(options)
         options.BasinConnectivity (1,1) double {mustBeMember(options.BasinConnectivity, [4, 8])} = 8
         options.LogScale (1,1) logical = true
         options.InBasinStarts (1,1) double {mustBePositive, mustBeInteger} = 5
-        options.BasinValueThreshold (1,1) double {mustBeInRange(options.BasinValueThreshold, 0, 100)} = 50
+        options.BasinValueThreshold (1,1) double {mustBeBetween(options.BasinValueThreshold, 0, 100)} = 50
         options.BasinMap struct = struct([])
     end
 

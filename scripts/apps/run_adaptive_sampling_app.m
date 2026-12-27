@@ -591,7 +591,7 @@ function exportNanPoints_app(src, fig, eventData)
     end
 end
 
-function highlightNanPoints_app(src, fig, eventData)
+function highlightNanPoints_app(~, fig, eventData)
     try
         handles = getappdata(fig, "Handles");
         if isempty(handles) || ~isfield(handles, "ax") || ~isvalid(handles.ax)
@@ -922,7 +922,7 @@ function loadCustomColormap(fig)
         cmap = loadColormap("AssteroidColormap.txt", 256);
         setappdata(fig, "CustomColormap", cmap);
     catch
-        setappdata(fig, "CustomColormap", parula(256));
+        setappdata(fig, "CustomColormap", interp1([0.00 0.08 0.16 0.24 0.32 0.41 0.50 0.59 0.68 0.76 0.84 0.92 1.00], [0.000 0.004 0.090; 0.012 0.000 0.200; 0.031 0.000 0.314; 0.239 0.000 0.439; 0.365 0.000 0.651; 0.498 0.000 0.878; 0.447 0.369 0.757; 0.153 0.573 0.553; 0.282 0.698 0.675; 0.420 0.820 0.796; 0.988 0.851 0.624; 1.000 0.925 0.804; 1.000 0.973 0.922], linspace(0, 1, 256), "linear"));
     end
 end
 
@@ -942,7 +942,7 @@ function applyColormap(fig, ax)
             try
                 cmap = loadColormap("AssteroidColormap.txt", 256);
             catch
-                cmap = parula(256);
+                cmap = interp1([0.00 0.08 0.16 0.24 0.32 0.41 0.50 0.59 0.68 0.76 0.84 0.92 1.00], [0.000 0.004 0.090; 0.012 0.000 0.200; 0.031 0.000 0.314; 0.239 0.000 0.439; 0.365 0.000 0.651; 0.498 0.000 0.878; 0.447 0.369 0.757; 0.153 0.573 0.553; 0.282 0.698 0.675; 0.420 0.820 0.796; 0.988 0.851 0.624; 1.000 0.925 0.804; 1.000 0.973 0.922], linspace(0, 1, 256), "linear");
             end
         end
     else

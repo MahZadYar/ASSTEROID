@@ -141,25 +141,7 @@ else
         "Neither precomputed YPred nor valid model.net + XTest were provided.");
 end
 
-%% 2. Identify Target Types (Linear vs Logarithmic)
-logCandidates = ["ee_v", "ee_s", "ef_max", "e4_max", "m2_max", "e4", "ef_vol", "ef_surf", "m_vol", "m_surf", "m2_vol", "m2_surf", "intw_vol", "intw_t"];
-targetLogMask = false(1, numTargets);
-if isstruct(model) && isfield(model, "targetTransform") && isstruct(model.targetTransform) ...
-        && isfield(model.targetTransform, "LogMask") && ~isempty(model.targetTransform.LogMask)
-    targetLogMask = reshape(logical(model.targetTransform.LogMask), 1, []);
-elseif isfield(dataset, "targetLogMask") && ~isempty(dataset.targetLogMask)
-    targetLogMask = reshape(logical(dataset.targetLogMask), 1, []);
-else
-    for k = 1:numTargets
-        targetLogMask(k) = any(strcmpi(targetNames(k), logCandidates));
-    end
-end
-targetLogMask = reshape(targetLogMask, 1, []);
-if numel(targetLogMask) < numTargets
-    targetLogMask = [targetLogMask, false(1, numTargets - numel(targetLogMask))];
-end
-
-%% 3. Tier 1: Global Empirical (Biased) Holdout Test Metrics
+%% 2. Tier 1: Global Empirical (Biased) Holdout Test Metrics
 N_test = size(YTrue, 1);
 maeBiased     = zeros(numTargets, 1);
 rmseBiased    = zeros(numTargets, 1);

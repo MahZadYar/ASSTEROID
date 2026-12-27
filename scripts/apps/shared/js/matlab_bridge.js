@@ -174,11 +174,11 @@
 
         var toast = document.createElement('div');
         type = type || 'info';
-        var bg = '#132b42';
-        var border = '#00e8ff';
-        if (type === 'error') { bg = 'rgba(255, 107, 107, 0.9)'; border = '#ff6b6b'; }
-        else if (type === 'success') { bg = 'rgba(31, 184, 168, 0.9)'; border = '#1fb8a8'; }
-        else if (type === 'warning') { bg = 'rgba(255, 183, 77, 0.9)'; border = '#ffb74d'; }
+        var bg = '#080050';
+        var border = '#48b2ac';
+        if (type === 'error') { bg = 'rgba(239, 68, 68, 0.90)'; border = '#ef4444'; }
+        else if (type === 'success') { bg = 'rgba(39, 146, 141, 0.90)'; border = '#48b2ac'; }
+        else if (type === 'warning') { bg = 'rgba(201, 148, 44, 0.90)'; border = '#ebb34f'; }
 
         toast.style.cssText = 'background:' + bg + ';border:1px solid ' + border + ';color:#fff;padding:8px 14px;border-radius:6px;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,0.5);pointer-events:auto;transition:opacity 0.3s;max-width:360px;';
         toast.textContent = message;

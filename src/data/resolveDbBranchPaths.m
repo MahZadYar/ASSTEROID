@@ -18,7 +18,7 @@ function [modelFile, riCsvFile, dataFile, predictionFile] = resolveDbBranchPaths
 
     arguments
         db struct
-        workDir string = ""
+        workDir string = "" %#ok<INUSA>
     end
 
     % --- Model ---

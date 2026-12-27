@@ -135,7 +135,7 @@ cfg.gridResolution = options.gridResolution;
 
 end
 
-function vec = expandToLength(value, targetLength, label)
+function vec = expandToLength(value, targetLength, ~)
 % expandToLength  Expand scalar to vector or validate vector length.
 
 vec = double(value);

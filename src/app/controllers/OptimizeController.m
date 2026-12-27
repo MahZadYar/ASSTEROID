@@ -774,21 +774,37 @@ classdef OptimizeController < handle
                 if ~isstruct(s) || isempty(s), continue; end
                 s = s(1);
                 p = NaN; r = NaN; tag = ""; val = NaN;
-                if isfield(s, "period") && ~isempty(s.period), p = double(s.period(1));
-                elseif isfield(s, "P") && ~isempty(s.P), p = double(s.P(1));
-                elseif isfield(s, "p") && ~isempty(s.p), p = double(s.p(1)); end
+                if isfield(s, "period") && ~isempty(s.period)
+                    p = double(s.period(1));
+                elseif isfield(s, "P") && ~isempty(s.P)
+                    p = double(s.P(1));
+                elseif isfield(s, "p") && ~isempty(s.p)
+                    p = double(s.p(1));
+                end
 
-                if isfield(s, "radius") && ~isempty(s.radius), r = double(s.radius(1));
-                elseif isfield(s, "R") && ~isempty(s.R), r = double(s.R(1));
-                elseif isfield(s, "r") && ~isempty(s.r), r = double(s.r(1)); end
+                if isfield(s, "radius") && ~isempty(s.radius)
+                    r = double(s.radius(1));
+                elseif isfield(s, "R") && ~isempty(s.R)
+                    r = double(s.R(1));
+                elseif isfield(s, "r") && ~isempty(s.r)
+                    r = double(s.r(1));
+                end
 
-                if isfield(s, "tag") && ~isempty(s.tag), tag = string(s.tag);
-                elseif isfield(s, "Tag") && ~isempty(s.Tag), tag = string(s.Tag);
-                elseif isfield(s, "basinTag") && ~isempty(s.basinTag), tag = string(s.basinTag); end
+                if isfield(s, "tag") && ~isempty(s.tag)
+                    tag = string(s.tag);
+                elseif isfield(s, "Tag") && ~isempty(s.Tag)
+                    tag = string(s.Tag);
+                elseif isfield(s, "basinTag") && ~isempty(s.basinTag)
+                    tag = string(s.basinTag);
+                end
 
-                if isfield(s, "Value") && ~isempty(s.Value), val = double(s.Value(1));
-                elseif isfield(s, "metricValue") && ~isempty(s.metricValue), val = double(s.metricValue(1));
-                elseif isfield(s, "value") && ~isempty(s.value), val = double(s.value(1)); end
+                if isfield(s, "Value") && ~isempty(s.Value)
+                    val = double(s.Value(1));
+                elseif isfield(s, "metricValue") && ~isempty(s.metricValue)
+                    val = double(s.metricValue(1));
+                elseif isfield(s, "value") && ~isempty(s.value)
+                    val = double(s.value(1));
+                end
 
                 if ~isfinite(p) || ~isfinite(r), continue; end
 
@@ -1400,7 +1416,6 @@ classdef OptimizeController < handle
                 return;
             end
 
-            outPath = "";
             if isfield(d, "path") && strlength(string(d.path)) > 0
                 outPath = string(d.path);
             else
@@ -1535,7 +1550,6 @@ classdef OptimizeController < handle
             if exportFmt == "" && isfield(d, "format"), exportFmt = lower(string(d.format)); end
             if exportFmt == "", exportFmt = "mat"; end
 
-            exportPath = "";
             if isfield(d, "path") && strlength(string(d.path)) > 0
                 exportPath = string(d.path);
             else

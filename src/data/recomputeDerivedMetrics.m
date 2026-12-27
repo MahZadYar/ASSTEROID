@@ -47,7 +47,7 @@ function [simData, updatedCount] = recomputeDerivedMetrics(simData, cfg, analyte
         metric = baseMetrics(m);
         if isfield(simData, metric)
             data = simData.(metric);
-            present(m) = isnumeric(data) && ndims(data) == 2 && size(data, 1) >= nRows && size(data, 2) > 1;
+            present(m) = isnumeric(data) && ismatrix(data) && size(data, 1) >= nRows && size(data, 2) > 1;
         end
         if present(m)
             if isVariantEnabled(metricVariants, metric + "_laser")

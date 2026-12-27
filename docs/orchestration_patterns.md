@@ -80,7 +80,7 @@ function cfg = predictionVisConfig(options)
         options.LambdaLaser (1,1) double = 785
         options.PLimits (1,2) double = [750, 950]
         options.RLimits (1,2) double = [50, 450]
-        options.StokesShiftLimits (1,2) double = [100, 3600]
+        options.StokesShiftLimits (1,2) double = [100, 4200]
         options.Resolution (1,1) double = 0.75
         options.StokesShiftResolution (1,1) double = 2
         
@@ -434,7 +434,7 @@ grid = computeDenseGridParams( ...
     LambdaLaser=785, ...           % nm
     PLimits=[750, 950], ...        % nm
     RLimits=[50, 450], ...         % nm
-    StokesShiftLimits=[100, 3600], ...  % cm^-1
+    StokesShiftLimits=[100, 4200], ...  % cm^-1
     Resolution=0.75, ...            % nm
     StokesShiftResolution=2, ...     % cm^-1
     OutputUnit="um");                % output in micrometers

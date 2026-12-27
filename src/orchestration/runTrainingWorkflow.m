@@ -364,11 +364,21 @@ function allData = loadAndMergeDataFiles(cfg, reporter)
         if ~isfile(candidate)
             error("runTrainingWorkflow:MissingMat", "File not found: %s", rawFiles{fIdx});
         end
-        S = load(candidate, "allData");
-        if ~isfield(S, "allData")
-            error("runTrainingWorkflow:MissingAllData", "Variable allData missing in %s", candidate);
+        fInfo = whos("-file", candidate);
+        varNames = string({fInfo.name});
+        if ismember("db", varNames)
+            S = load(candidate, "db");
+            if isstruct(S.db) && isfield(S.db, "Sim") && isstruct(S.db.Sim)
+                fileData = S.db.Sim;
+            else
+                error("runTrainingWorkflow:MissingSim", "Database file %s does not contain a valid db.Sim branch.", candidate);
+            end
+        elseif ismember("allData", varNames)
+            S = load(candidate, "allData");
+            fileData = S.allData;
+        else
+            error("runTrainingWorkflow:MissingAllData", "Neither 'db.Sim' nor 'allData' found in %s", candidate);
         end
-        fileData = S.allData;
         nRows = structRowCount(fileData);
         if nRows == 0
             reporter.warn("LoadData", sprintf("Empty file: %s — skipping.", candidate));

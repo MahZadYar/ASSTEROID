@@ -115,7 +115,7 @@ D:\data\
 ### OneDrive Path Handling
 
 When checkpoint path contains "OneDrive", "iCloud", "Dropbox", or "Google Drive":
-1. Checkpoints temporarily saved to local `C:\tmp\DNNCheckPoints\` during training
+1. Checkpoints temporarily saved to local `<tempdir>/ASSTEROID_DNNCheckPoints/` during training
 2. After training completes, copied to requested OneDrive path
 3. Local temp directory cleaned up
 
@@ -213,8 +213,8 @@ end
 Improved checkpoint feedback:
 ```
   Checkpoint enabled: every 10 epoch
-    (OneDrive detected: using temp dir C:\tmp\DNNCheckPoints\)
-    Location: C:\tmp\DNNCheckPoints\
+    (OneDrive detected: using temp dir <tempdir>/ASSTEROID_DNNCheckPoints/)
+    Location: <tempdir>/ASSTEROID_DNNCheckPoints/
 ```
 
 ### Logic Flow

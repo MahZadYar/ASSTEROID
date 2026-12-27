@@ -32,7 +32,7 @@ function [isGrid, pU, rU, linIdx] = detectPRGrid(p, r, options)
         p (:,1) double
         r (:,1) double
         options.RelTol (1,1) double {mustBePositive} = 1e-6
-        options.MinFill (1,1) double {mustBeInRange(options.MinFill, 0, 1)} = 0.25
+        options.MinFill (1,1) double {mustBeBetween(options.MinFill, 0, 1)} = 0.25
     end
 
     isGrid = false; linIdx = [];

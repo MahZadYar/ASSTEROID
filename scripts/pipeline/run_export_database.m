@@ -22,8 +22,8 @@ if isfolder(fullfile(workDir, "Published"))
     exportDir = fullfile(workDir, "Published");
 end
 dbMatFile = fullfile(workDir, "database.mat");
-dbH5File  = fullfile(exportDir, "sers_database.h5");
-onnxFile  = fullfile(exportDir, "sers_model.onnx");
+dbH5File  = fullfile(exportDir, "REE-AuNPoM-Hex_dataset.h5");
+onnxFile  = fullfile(exportDir, "REE-AuNPoM-Hex_ray_tensor.onnx");
 
 %% Load database
 if ~isfile(dbMatFile)
@@ -64,6 +64,6 @@ if isfile(onnxFile)
     fprintf("  ONNX:  %s\n", onnxFile);
 end
 fprintf("\nHDF5 can be opened with:\n");
-fprintf("  Python:    h5py.File('sers_database.h5', 'r')\n");
+fprintf("  Python:    h5py.File('REE-AuNPoM-Hex_dataset.h5', 'r')\n");
 fprintf("  OriginPro: File → Import → HDF5\n");
-fprintf("  MATLAB:    importDatabaseFromHDF5('sers_database.h5')\n");
+fprintf("  MATLAB:    importDatabaseFromHDF5('REE-AuNPoM-Hex_dataset.h5')\n");

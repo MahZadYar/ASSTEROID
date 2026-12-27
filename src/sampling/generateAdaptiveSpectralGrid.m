@@ -275,7 +275,6 @@ end
 
     %% 3. Select knots via requested algorithm
     nGapSeeds = 0;
-    nInserted = 0;
     nPruned   = 0;
 
     if options.Algorithm == "equidistribute"

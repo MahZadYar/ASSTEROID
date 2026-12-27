@@ -157,7 +157,7 @@ classdef PredictionController < handle
                 selectedFields = expandedFields;
             end
 
-            [modelFile, riCsvFile, dataFile, predictionFile] = obj.resolvePaths();
+            [modelFile, riCsvFile, dataFile, ~] = obj.resolvePaths();
             analyteFile = obj.resolveAnalyteFile();
             analyteLib = obj.resolvePredictionAnalyteLibrary(d, selectedFields, analyteFile, rep);
 
@@ -734,10 +734,13 @@ classdef PredictionController < handle
                     msg = ""; if isfield(payload, "message"), msg = payload.message; end
                     try obj.fig.UserData.app.updateProgress(pct, msg, "Stage 4 — Predict"); catch; end
                 elseif (strcmp(eventName, "Error") || strcmp(eventName, "Warning") || strcmp(eventName, "PredictComplete"))
-                    lvl = "info";
-                    if strcmp(eventName, "Error"), lvl = "error";
-                    elseif strcmp(eventName, "PredictComplete"), lvl = "success";
-                    else, lvl = "warning"; end
+                    if strcmp(eventName, "Error")
+                        lvl = "error";
+                    elseif strcmp(eventName, "PredictComplete")
+                        lvl = "success";
+                    else
+                        lvl = "warning";
+                    end
                     try obj.fig.UserData.app.logMessage(string(payload), lvl, "Stage 4 — Predict"); catch; end
                 end
             end

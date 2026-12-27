@@ -194,9 +194,9 @@ fprintf('  Valid geometries: %d/%d (filtered %d rows with non-positive p or r)\n
     numValidGeometries, numRows, numRows - numValidGeometries);
 
 % Extract spectral data dynamically for all requested targetFields
-lambdaData = allData.lambda;  % [N × L] array
+lambdaData = allData.lambda;  % [N × L] or shared [1 × L] array
 maxLambdaWidth = size(lambdaData, 2);
-numRowsExpected = size(lambdaData, 1);
+numRowsExpected = numRows;
 
 metricStack = nan(numRowsExpected, maxLambdaWidth, numTargets);
 for k = 1:numTargets
@@ -247,8 +247,9 @@ kBatch = double(kBatch(:));
 fprintf('    ✓ Wavelength cache built: %d unique wavelengths\n', nUniqueLambdas);
 
 % Process each row (geometry/sample) with cached RI values
+nLambdaRows = size(lambdaData, 1);
 for idx = 1:numRows
-    lambdaVec = double(lambdaData(idx, :));
+    lambdaVec = double(lambdaData(min(idx, nLambdaRows), :));
     
     % Skip rows with non-positive geometry
     if ~validGeometryMask(idx)
@@ -432,7 +433,6 @@ switch opts.SplitMode
             nTrainG = nGeom - nHoldG;
             nValG = min(round(opts.ValSplit * nHoldG), nHoldG);
         else
-            nHoldG = 0;
             nTrainG = 1;
             nValG = 0;
         end
@@ -469,7 +469,6 @@ switch opts.SplitMode
             valCount = min(round(opts.ValSplit * holdoutCount), max(0, numSamples - trainCount));
         else
             trainCount = 1;
-            holdoutCount = 0;
             valCount = 0;
         end
         trainIdx = permIdx(1:trainCount)';

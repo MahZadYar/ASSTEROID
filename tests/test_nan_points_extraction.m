@@ -49,7 +49,9 @@ assert(contains(contentTable, sprintf('700\t200')), "Table must contain row 700,
 fprintf("COMSOL export format tests PASSED.\n");
 
 %% 3. Test with actual project dataset (prl_sweep.mat if available)
-prlFile = "d:/OneDrive - Kaunas University of Technology/~Science Projects/NanoTRAACES/WP01 Design/Database/Raw/Simulation/prl_sweep.mat";
+assteroidRoot = fileparts(fileparts(mfilename("fullpath")));
+wsRoot = fileparts(fileparts(assteroidRoot));
+prlFile = fullfile(wsRoot, "Database", "Raw", "Simulation", "prl_sweep.mat");
 if isfile(prlFile)
     fprintf("\n=== Test 3: Real Dataset (prl_sweep.mat) ===\n");
     resReal = findNanSamplingPoints(prlFile);

@@ -250,7 +250,6 @@ classdef VisualizeController < handle
                 end
 
                 method = uData.method;
-                vFinite = [];
                 switch method
                     case "grid"
                         Z = NaN(numel(uData.rU), numel(uData.pU));

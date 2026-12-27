@@ -125,8 +125,8 @@ function library = resolveAnalyteLibrary(target, options)
                 if hasValidSpectrum(options.CachedSpectrum)
                     e.spectrum = options.CachedSpectrum;
                 end
-                allEntries(end+1) = e; %#ok<AGROW>
-                seenKeys(end+1) = lower(kCustom); %#ok<AGROW>
+                allEntries(end+1) = e;
+                seenKeys(end+1) = lower(kCustom); %#ok<NASGU>
             else
                 allEntries(idxExisting).isActive = true;
             end
@@ -142,7 +142,7 @@ function library = resolveAnalyteLibrary(target, options)
     % Filter requested keys
     reqKeys = strtrim(string(options.Keys(:)));
     reqKeys = reqKeys(strlength(reqKeys) > 0);
-    if numel(reqKeys) == 1 && (lower(reqKeys(1)) == "selected" || lower(reqKeys(1)) == "working")
+    if isscalar(reqKeys) && (lower(reqKeys(1)) == "selected" || lower(reqKeys(1)) == "working")
         if isstruct(db) && isfield(db, "Global") && isstruct(db.Global) && isfield(db.Global, "SelectedAnalytes")
             reqKeys = strtrim(string(db.Global.SelectedAnalytes(:)'));
             reqKeys = reqKeys(strlength(reqKeys) > 0);

@@ -111,6 +111,7 @@ classdef DatabaseEngine
             % Update timestamp and metadata
             if isfield(db, "Global") && isstruct(db.Global)
                 db.Global.DateModified = string(datetime("now", "Format", "yyyy-MM-dd HH:mm:ss"));
+                db.Global.SoftwareVersion = assteroidVersion();
                 if strlength(targetFolder) > 0
                     db.Global.WorkDir = string(targetFolder);
                 end
@@ -179,6 +180,7 @@ classdef DatabaseEngine
             % Update timestamp and metadata before dispatch
             if isfield(db, "Global") && isstruct(db.Global)
                 db.Global.DateModified = string(datetime("now", "Format", "yyyy-MM-dd HH:mm:ss"));
+                db.Global.SoftwareVersion = assteroidVersion();
                 if strlength(targetFolder) > 0
                     db.Global.WorkDir = string(targetFolder);
                 end

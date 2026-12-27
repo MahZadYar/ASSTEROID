@@ -25,7 +25,7 @@ if ~exist("exportComsolArchiveWorkflow", "file")
 end
 
 % Default target: adjust ModelFile / OutputH5 / OuterSolIndices as needed
-defaultMph = "D:\~Projects\COMSOL\SERS\Hexagonal Lattice\Hexagonal Lattice SERS Sphere.mph";
+defaultMph = fullfile(wpRoot, "Database", "Raw", "Simulation", "Hexagonal_Lattice_AuNPoM.mph"); % override for local COMSOL model path
 defaultH5  = fullfile(wpRoot, "Database", "Raw", "Simulation", "nearfield-3d", "comsol_nearfield_export.h5");
 
 cfg = exportComsolArchiveConfig( ...

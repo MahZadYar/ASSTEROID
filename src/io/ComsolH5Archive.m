@@ -152,7 +152,7 @@ classdef ComsolH5Archive
                 options.RamanShiftCm1 (1,:) double = double.empty(1, 0)
                 options.GeomMeta (1,1) struct = struct()
                 options.RegionMeta (1,1) struct = struct()
-                options.DeflateLevel (1,1) double {mustBeInteger, mustBeInRange(options.DeflateLevel, 0, 9)} = 4
+                options.DeflateLevel (1,1) double {mustBeInteger, mustBeBetween(options.DeflateLevel, 0, 9)} = 4
                 options.NodeChunk (1,1) double {mustBePositive, mustBeInteger} = 32768
             end
 
@@ -247,7 +247,7 @@ classdef ComsolH5Archive
                 regionName (1,1) string
                 fieldName (1,1) string
                 values (:,:) single
-                options.DeflateLevel (1,1) double {mustBeInteger, mustBeInRange(options.DeflateLevel, 0, 9)} = 4
+                options.DeflateLevel (1,1) double {mustBeInteger, mustBeBetween(options.DeflateLevel, 0, 9)} = 4
                 options.NodeChunk (1,1) double {mustBePositive, mustBeInteger} = 32768
                 options.Attributes (1,1) struct = struct()
             end

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ASSTEROID v7.0 — Adaptive Parameter Sampling</title>
+    <title>ASSTEROID v8.0.0 — Adaptive Parameter Sampling</title>
     <link rel="stylesheet" href="shared/css/assteroid_tokens.css">
     <link rel="stylesheet" href="shared/css/assteroid_components.css">
     <script src="shared/js/matlab_bridge.js"></script>
@@ -663,7 +663,7 @@
             <header class="stage-header">
                 <div class="stage-title-group">
                     <h1>🎯 Stage 2 — Adaptive Parameter Sampling</h1>
-                    <span class="v7-version-pill">v7.0</span>
+                    <span class="v8-version-pill">v8.0.0</span>
                 </div>
                 <div class="stage-actions">
                     <button class="btn-header" onclick="htmlComponent.sendEventToMATLAB('RefreshDbState',{})">&#8635; Refresh</button>
@@ -997,13 +997,10 @@
                         <div class="form-group">
                             <label>Colormap</label>
                             <select id="colormap">
-                                <option value="parula">Parula</option>
-                                <option value="jet">Jet</option>
+                                <option value="custom" selected>ASSTEROID OKHSL (Default)</option>
                                 <option value="hot">Hot</option>
                                 <option value="cool">Cool</option>
-                                <option value="turbo">Turbo</option>
-                                <option value="viridis">Viridis</option>
-                                <option value="custom" selected>Aurora Australis (Custom)</option>
+                                <option value="gray">Grayscale</option>
                             </select>
                         </div>
 

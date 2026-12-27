@@ -29,7 +29,7 @@ function [isGrid, xU, yU, linIdx, detectedFrame] = detectSpatialGrid(p, r, optio
         options.CoordFrame (1,1) string {mustBeMember(options.CoordFrame, ["auto", "PR", "dimensionless"])} = "auto"
         options.LambdaLaser (1,1) double {mustBePositive} = 785
         options.RelTol (1,1) double {mustBePositive} = 1e-6
-        options.MinFill (1,1) double {mustBeInRange(options.MinFill, 0, 1)} = 0.25
+        options.MinFill (1,1) double {mustBeBetween(options.MinFill, 0, 1)} = 0.25
     end
 
     isGrid = false;

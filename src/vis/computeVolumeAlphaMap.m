@@ -16,7 +16,7 @@ function aMap = computeVolumeAlphaMap(curveType, gammaVal, maxAlpha, nLevels)
     arguments
         curveType (1,1) string {mustBeMember(curveType, ["power", "log", "linear", "sigmoid", "exponential"])} = "power"
         gammaVal (1,1) double {mustBePositive} = 1.5
-        maxAlpha (1,1) double {mustBeInRange(maxAlpha, 0, 1)} = 1.0
+        maxAlpha (1,1) double {mustBeBetween(maxAlpha, 0, 1)} = 1.0
         nLevels (1,1) double {mustBeInteger, mustBePositive} = 4095
     end
 

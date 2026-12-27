@@ -58,7 +58,7 @@ arguments
 
     %% Analyte weighting (optional)
     options.UseAnalyteWeighting       (1,1) logical = true
-    options.AnalyteRamanSpectrumFile  (1,1) string  = "AnalyteSpectrum_electrolyte.dat"
+    options.AnalyteRamanSpectrumFile  (1,1) string  = ""
 
     %% Export / visualisation
     options.ExportPredictions (1,1) logical = true

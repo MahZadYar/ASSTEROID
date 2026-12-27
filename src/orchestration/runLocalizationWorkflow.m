@@ -462,7 +462,6 @@ function results = runLocalizationWorkflow(cfg, reporter)
                 end
             end
             % Set placeholders for fields not computed
-            basePeakMask = [];
             gradMagnitude = [];
             laplacianField = [];
             divergenceField = [];
@@ -523,7 +522,6 @@ function results = runLocalizationWorkflow(cfg, reporter)
                 MinArea=basinMinArea, MaxBasins=cfg.numLocalMaxima, ...
                 Connectivity=basinConn, LogScale=useLogScale, ...
                 CoordFrame=coordFrame, LambdaLaser=cfg.lambdaLaser);
-            basePeakMask = [];
             gradMagnitude = [];
             laplacianField = [];
             divergenceField = [];
@@ -533,7 +531,7 @@ function results = runLocalizationWorkflow(cfg, reporter)
                 scaleTag, height(candidateTable), basinMap.hThreshold, 100 * basinSens, ...
                 basinMinArea, basinConn, numel(unique(basinMap.labels(basinMap.labels > 0)))));
         else
-            [candidateTable, basePeakMask, gradMagnitude, laplacianField, divergenceField] = ...
+            [candidateTable, ~, gradMagnitude, laplacianField, divergenceField] = ...
                 detect_maxima_candidates(avgMetricGrid, pSamplesLocal, rSamplesLocal, ...
                 [ratioLowerVal, ratioUpperVal], cfg);
         end
@@ -739,7 +737,6 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runLocalM
 
     % Lambda subsampling safeguard DISABLED — passing full spectrum to optimizer.
     subsampledLambda = lambdaSamples;
-    useParallelLocal = logical(cfg.multiStartUseParallel);
 
     maximaBlocks = cell(0, 1);
     msSolutions = [];
@@ -1446,7 +1443,7 @@ function [maximaResults, msSolutions, msOutput, attemptTrajectories] = runBasinM
                 vMax = max(vWork(finiteWork));
                 vRange = vMax - vMin;
             else
-                vMin = NaN; vMax = NaN; vRange = 0;
+                vMin = NaN; vRange = 0;
             end
             threshPct = 50;
             if isfield(cfg, "basinValueThreshold") && isfinite(cfg.basinValueThreshold)

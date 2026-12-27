@@ -1,0 +1,42 @@
+{
+  "title": "ASSTEROID v8.0.0: Adaptive Sampling, Surrogate Training, Exploration and Refinement for Optimal Inverse Design",
+  "upload_type": "software",
+  "publication_date": "2026-12-26",
+  "version": "8.0.0",
+  "description": "<p><strong>ASSTEROID v8.0.0</strong> (<em>Adaptive Sampling, Surrogate Training, Exploration and Refinement for Optimal Inverse Design</em>) is the publication-release MATLAB computational engine accompanying <em>Raman Enhancement Efficacy: A Spatially and Spectrally Aware Design Metric for Plasmonic SERS Metasurfaces</em> (codename <strong>REE-AuNPoM-Hex</strong>; Maziar Moussavi and Sigitas Tamulevi&#269;ius, Institute of Materials Science, Kaunas University of Technology).</p><p>The suite provides a unified seven-stage MVC desktop application (<code>ASSTEROID.m</code>) and scriptable CLI workflows covering: (0) unified Structure-of-Arrays (SoA) database management (<code>DatabaseEngine</code>, HDF5/ONNX export, working-analyte selection); (1) COMSOL sweep ingestion, geometry deduplication (<code>dedupGeometries</code>), unit-cell loading factors (<code>corr_calc</code>), and Lorentz-reciprocity QA; (2) curvature- and density-aware adaptive parameter and spectral sampling; (3) physics-informed dual-frame surrogate training (<code>ray_tensor</code> / <code>v4_ray</code>, 822,666 learnables; plus <code>gs_tensor</code>, <code>tensor_resnet</code>, <code>lean_resnet</code>, and <code>resnet</code>) with piecewise learning-rate scheduling, Peak-Weighted MSE, Duan smearing calibration, and four-tier FEM-verified evaluation; (4) OOM-free dense landscape inference and per-gas spectral integration across nine built-in gas-phase Raman analytes (<code>SF6</code>, <code>SO2</code>, <code>CO2</code>, <code>C2H2</code>, <code>H2S</code>, <code>CH4</code>, <code>C2H4</code>, <code>NH3</code>, <code>H2O</code>) plus custom spectra; (5) watershed modal-basin segmentation (11 canonical <code>m|n_p&#177;</code> basins, 132 primary / 165 total optima) and analytical <code>dlgradient</code> MultiStart refinement; and (6) interactive 1D/2D/3D visualization using the unified OKHSL palette.</p><p>Includes a headless COMSOL 6.4 LiveLink to HDF5 probe and 3D near-field phasor export pipeline (<code>exportComsolArchiveWorkflow</code>, <code>computeTwoFreqEFFromFields</code>) and 47 automated test suites. Companion datasets, production COMSOL model, and Lean 4 formal proofs are distributed under the <code>REE-AuNPoM-Hex</code> open-science release.</p>",
+  "creators": [
+    {
+      "name": "Moussavi, Maziar",
+      "affiliation": "Institute of Materials Science, Kaunas University of Technology, Kaunas, Lithuania"
+    },
+    {
+      "name": "Tamulevi\u010dius, Sigitas",
+      "affiliation": "Institute of Materials Science and Department of Physics, Kaunas University of Technology, Kaunas, Lithuania"
+    }
+  ],
+  "access_right": "open",
+  "license": "mit",
+  "keywords": [
+    "ASSTEROID",
+    "REE-AuNPoM-Hex",
+    "Raman Enhancement Efficacy",
+    "SERS",
+    "NPoM",
+    "plasmonic metasurfaces",
+    "inverse design",
+    "surrogate modeling",
+    "ray_tensor",
+    "optical reciprocity",
+    "COMSOL",
+    "MATLAB"
+  ],
+  "language": "eng",
+  "notes": "Publication-release snapshot aligned with the REE-AuNPoM-Hex manuscript and SI. Add final ACS Nano article DOI and Zenodo Dataset DOI upon publication.",
+  "related_identifiers": [
+    {
+      "identifier": "https://mahzadyar.github.io/REE-AuNPoM-Hex/",
+      "relation": "isDocumentedBy",
+      "resource_type": "other"
+    }
+  ]
+}

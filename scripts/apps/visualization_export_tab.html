@@ -279,8 +279,8 @@ function collectPredictConfig() {
         radiusMin: numOr("radiusMin", 50),
         radiusMax: numOr("radiusMax", 700),
         pLamMin: numOr("pLamMin", 0.70),
-        pLamMax: numOr("pLamMax", 1.78),
-        dpMin: numOr("dpMin", 0.19),
+        pLamMax: numOr("pLamMax", 1.80),
+        dpMin: numOr("dpMin", 0.10),
         dpMax: numOr("dpMax", 0.98),
         numPLam: Math.max(2, Math.round(numOr("numPLam", 240))),
         numDP: Math.max(2, Math.round(numOr("numDP", 180))),
@@ -347,8 +347,8 @@ function updatePredDimPreviewHint() {
     if (!hint) return;
     var lamL = numOr("laserWavelength", 785);
     var uMin = numOr("pLamMin", 0.70);
-    var uMax = numOr("pLamMax", 1.78);
-    var phiMin = numOr("dpMin", 0.19);
+    var uMax = numOr("pLamMax", 1.80);
+    var phiMin = numOr("dpMin", 0.10);
     var phiMax = numOr("dpMax", 0.98);
     var nU = Math.max(2, Math.round(numOr("numPLam", 240)));
     var nPhi = Math.max(2, Math.round(numOr("numDP", 180)));
@@ -775,7 +775,7 @@ document.addEventListener("DOMContentLoaded", function() {
     <div class="stage-header">
         <div class="stage-title-group">
             <h2>🔮 Stage 4 — Prediction &amp; Interpolation</h2>
-            <span class="v7-version-pill">v7.0</span>
+            <span class="v8-version-pill">v8.0.0</span>
         </div>
         <div class="stage-actions">
             <button class="btn-header" onclick="window.htmlComponent.sendEventToMATLAB('RefreshDbState',{})">&#8635; Refresh</button>

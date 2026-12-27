@@ -79,11 +79,18 @@ function predictor = createDataPredictor(allData, options)
     end
 
     %% Extract sample points and wavelength vector from SoA
-    pVals = unique(allData.period(:), "sorted");
-    rVals = unique(allData.radius(:), "sorted");
+    pSamples = double(allData.period(:));
+    rSamples = double(allData.radius(:));
+    pVals = unique(pSamples, "sorted");
+    rVals = unique(rSamples, "sorted");
+    N_sim = numel(pSamples);
 
-    lambdaAll = double(allData.lambda);  % [N x L] — per-row, may differ
-    N_sim = size(lambdaAll, 1);
+    lambdaAll = double(allData.lambda);  % [N x L] or shared [1 x L]
+    nLamRows = size(lambdaAll, 1);
+    if nLamRows ~= 1 && nLamRows ~= N_sim
+        error("createDataPredictor:LambdaSizeMismatch", ...
+            "Expected allData.lambda to have 1 or %d rows; got %d.", N_sim, nLamRows);
+    end
 
     % Unit detection: if the largest finite value across all rows is < 10, assume µm
     allFiniteVals = lambdaAll(isfinite(lambdaAll));
@@ -92,16 +99,17 @@ function predictor = createDataPredictor(allData, options)
     end
 
     %% Build common union wavelength grid
-    %  db.Sim.lambda is [N×L] with per-row spectral sampling — each COMSOL sweep
-    %  can have a different number of points, wavelength range, or spacing.
-    %  We build the union of all finite wavelengths and pre-resample every sim
+    %  db.Sim.lambda is [N x L] with per-row spectral sampling (or shared [1 x L]).
+    %  Build the union of all finite wavelengths and pre-resample every sim
     %  point to this common grid so that column k always maps to lambdaVals(k).
-    perRowLambda = cell(N_sim, 1);
-    uniqueWls = [];
-    for i = 1:N_sim
-        rowLam = sort(lambdaAll(i, isfinite(lambdaAll(i, :))), "ascend");
-        perRowLambda{i} = rowLam;
-        uniqueWls = union(uniqueWls, rowLam);
+    if nLamRows == 1
+        uniqueWls = sort(lambdaAll(1, isfinite(lambdaAll(1, :))), "ascend");
+    else
+        uniqueWls = [];
+        for i = 1:nLamRows
+            rowLam = sort(lambdaAll(i, isfinite(lambdaAll(i, :))), "ascend");
+            uniqueWls = union(uniqueWls, rowLam);
+        end
     end
     lambdaVals = uniqueWls(:)';  % common grid (nm, ascending)
 
@@ -117,10 +125,6 @@ function predictor = createDataPredictor(allData, options)
             "Need at least 2 unique values for period (%d) and radius (%d).", ...
             numel(pVals), numel(rVals));
     end
-
-    %% Extract raw sample coordinates [N x 1]
-    pSamples = double(allData.period(:));
-    rSamples = double(allData.radius(:));
 
     %% Pre-resample each target to the common union grid
     numTargets = numel(targetNames);
@@ -156,14 +160,19 @@ function predictor = createDataPredictor(allData, options)
             error("createDataPredictor:MissingField", ...
                 "Target field '%s' not found in allData.", tName);
         end
-        rawFull = double(allData.(actualField));  % [N x Lpadded]
+        rawFieldVal = allData.(actualField);
+        if SpectralStorage.isEncodedSpectral(rawFieldVal)
+            rawFull = SpectralStorage.decodeField(rawFieldVal);  % [N x Lpadded]
+        else
+            rawFull = double(rawFieldVal);  % [N x Lpadded]
+        end
         resampled = zeros(N_sim, numLcommon);
 
         for i = 1:N_sim
-            rowLam = perRowLambda{i};
+            lamRowIdx = min(i, nLamRows);
             % Extract valid (non-NaN) portion of this row, sorted by wavelength
-            finMask = isfinite(lambdaAll(i, :));
-            rowLam = lambdaAll(i, finMask);
+            finMask = isfinite(lambdaAll(lamRowIdx, :));
+            rowLam = lambdaAll(lamRowIdx, finMask);
             rowVals = rawFull(i, finMask);
             [rowLam, sIdx] = sort(rowLam, "ascend");
             rowVals = rowVals(sIdx);
@@ -189,7 +198,7 @@ function predictor = createDataPredictor(allData, options)
                         resampled(i, laserRawCol) = vVal(srcLaserIdx);
                     end
                 end
-            elseif numel(vLam) == 1
+            elseif isscalar(vLam)
                 resampled(i, :) = vVal;
             else
                 validIdx = find(isfinite(rawFull(i, :)), 1);
@@ -287,7 +296,7 @@ end
 
 %% ========================================================================
 function allData = predictGridInterp(pVec, rVec, lambdaVec, ...
-        targetNames, rawSpectra, pSamples, rSamples, ...
+        targetNames, rawSpectra, pSamples, ~, ...
         lambdaVals, samplePts, DT, interpMethod, spectralMethod, varargin)
     %predictGridInterp  Dense grid prediction via DT + barycentric.
     %   Processes one target at a time with geometry batching to stay within
@@ -601,7 +610,7 @@ function out = resampleMatrix(rawRows, lambdaSrc, lambdaDstClamped, method)
     rawRows = rawRows(:, uIdx);
 
     if numel(lambdaSrcVec) < 2
-        if numel(lambdaSrcVec) == 1
+        if isscalar(lambdaSrcVec)
             out = repmat(rawRows, 1, numel(lambdaDstClamped));
         else
             out = zeros(size(rawRows, 1), numel(lambdaDstClamped));
@@ -649,7 +658,7 @@ function out = resampleSpectrum1D(spec, lambdaSrc, lambdaDst, spectralMethod)
                 otherwise
                     out = interp1(lR(:), vR(:), lC(:), "linear", NaN)';
             end
-        elseif numel(lR) == 1
+        elseif isscalar(lR)
             out = repmat(vR, 1, numel(lambdaDst));
         else
             out = zeros(1, numel(lambdaDst));

@@ -7,7 +7,7 @@ if ~isfolder(testDir), mkdir(testDir); end
 testFile = fullfile(testDir, "test_database.mat");
 
 %% 1. Create test database structure
-db = createDatabaseStruct(ProjectName="TestProject", Authors="NanoTRAACES");
+db = createDatabaseStruct(ProjectName="TestProject", Authors="REE-AuNPoM-Hex");
 N = 100;
 L = 50;
 db.Sim.period = linspace(700, 900, N)';

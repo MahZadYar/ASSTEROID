@@ -41,7 +41,6 @@ classdef TrainingController < handle
         % HANDLEEVENT Dispatch event received from training_tab.html.
             if nargin < 3, eventData = struct(); end
 
-            src = obj.htmlComponent;
             fig_ = obj.fig;
 
             try
@@ -115,7 +114,7 @@ classdef TrainingController < handle
                 return;
             end
 
-            progressDisplayMode = lower(obj.safeStr(d, "progressDisplayMode", "app-panel"));
+            progressDisplayMode = obj.safeStr(d, "progressDisplayMode", "app-panel");
             useAppProgressPanel = strcmpi(progressDisplayMode, "app-panel");
 
             if useAppProgressPanel
@@ -233,9 +232,9 @@ classdef TrainingController < handle
                 ContinueTraining    = continueTraining, ...
                 RatioLimit          = [obj.safeNum(d,"ratioLimitMin",0), obj.safeNum(d,"ratioLimitMax",0.49)], ...
                 MetricsToTrain      = metricsList, ...
-                MaxEpochs           = obj.safeNum(d, "maxEpochs", 10000), ...
+                MaxEpochs           = obj.safeNum(d, "maxEpochs", 2150), ...
                 MiniBatchSize       = obj.safeNum(d, "miniBatchSize", 1024), ...
-                LearningRate        = obj.safeNum(d, "learningRate", 1e-5), ...
+                LearningRate        = obj.safeNum(d, "learningRate", 1e-3), ...
                 Verbose             = obj.safeBool(d, "verbose", true), ...
                 Holdout             = obj.safeNum(d, "holdout", 0.2), ...
                 ValSplit            = obj.safeNum(d, "valSplit", 0.5), ...
@@ -253,10 +252,10 @@ classdef TrainingController < handle
                 Optimizer           = obj.safeStr(d, "optimizer", "adam"), ...
                 LossFunction        = obj.safeStr(d, "lossFunction", "mse"), ...
                 SampleWeighting     = obj.safeStr(d, "sampleWeighting", "none"), ...
-                LearnRateSchedule   = obj.safeStr(d, "learnRateSchedule", "polynomial"), ...
+                LearnRateSchedule   = obj.safeStr(d, "learnRateSchedule", "piecewise"), ...
                 LearnRateDropFactor = obj.safeNum(d, "learnRateDropFactor", 0.85), ...
-                LearnRateDropPeriod = obj.safeNum(d, "learnRateDropPeriod", 5), ...
-                GradientThreshold   = obj.safeNum(d, "gradientThreshold", inf), ...
+                LearnRateDropPeriod = obj.safeNum(d, "learnRateDropPeriod", 50), ...
+                GradientThreshold   = obj.safeNum(d, "gradientThreshold", 1.0), ...
                 GradientThresholdMethod = obj.safeStr(d, "gradientThresholdMethod", "l2norm"), ...
                 L2Regularization    = obj.safeNum(d, "l2Regularization", 0.0001), ...
                 Momentum                = obj.safeNum(d, "momentum", 0.9), ...
@@ -661,7 +660,6 @@ classdef TrainingController < handle
         % ==================================================================
         function tf = canUseProcessWorker(~)
         % CANUSEPROCESSWORKER True when a local process pool can host training.
-            tf = false;
             try
                 tf = license("test", "Distrib_Computing_Toolbox") == 1 ...
                     && exist("parfeval", "file") > 0;
@@ -838,11 +836,14 @@ classdef TrainingController < handle
 
         function browseCheckpointFile(obj, d)
         % BROWSECHECKPOINTFILE Browse for a checkpoint .mat file.
+            tempCpDir = string(fullfile(tempdir, "ASSTEROID_DNNCheckPoints"));
             startDir = obj.session.workDir;
             if isfolder(fullfile(obj.session.workDir, "DNNCheckpoints"))
                 startDir = fullfile(obj.session.workDir, "DNNCheckpoints");
             elseif isfolder(fullfile(obj.session.workDir, "Database", "DNNCheckpoints"))
                 startDir = fullfile(obj.session.workDir, "Database", "DNNCheckpoints");
+            elseif isfolder(tempCpDir)
+                startDir = tempCpDir;
             elseif isfolder("C:/tmp/DNNCheckPoints")
                 startDir = "C:/tmp/DNNCheckPoints";
             end
@@ -880,13 +881,21 @@ classdef TrainingController < handle
 
         function res = findLatestCheckpointFile(~, workDir)
         % FINDLATESTCHECKPOINTFILE Locate newest checkpoint file in candidate folders.
+            tempCpDir = string(fullfile(tempdir, "ASSTEROID_DNNCheckPoints"));
+            tempArchiveDir = string(fullfile(tempdir, "ASSTEROID_DNNCheckPoints_archive"));
             candidateDirs = [
                 fullfile(workDir, "DNNCheckpoints"), ...
                 fullfile(workDir, "Database", "DNNCheckpoints"), ...
-                "C:/tmp/DNNCheckPoints", ...
+                tempCpDir, ...
                 string(workDir), ...
-                "C:/tmp/DNNCheckPoints_archive"
+                tempArchiveDir
             ];
+            if isfolder("C:/tmp/DNNCheckPoints")
+                candidateDirs(end+1) = "C:/tmp/DNNCheckPoints";
+            end
+            if isfolder("C:/tmp/DNNCheckPoints_archive")
+                candidateDirs(end+1) = "C:/tmp/DNNCheckPoints_archive";
+            end
             allFiles = [];
             for k = 1:numel(candidateDirs)
                 dPath = candidateDirs(k);
@@ -989,10 +998,13 @@ classdef TrainingController < handle
                     if isfield(payload, "valLoss") && isfinite(payload.valLoss), mObj.ValLoss = sprintf("%.3e", payload.valLoss); end
                     try obj.fig.UserData.app.updateProgress(pct, msg, "Stage 3 — Training", mObj); catch; end
                 elseif (contains(lower(eventName), "error") || contains(lower(eventName), "complete") || contains(lower(eventName), "stop"))
-                    lvl = "info";
-                    if contains(lower(eventName), "error"), lvl = "error";
-                    elseif contains(lower(eventName), "stop"), lvl = "warning";
-                    else, lvl = "success"; end
+                    if contains(lower(eventName), "error")
+                        lvl = "error";
+                    elseif contains(lower(eventName), "stop")
+                        lvl = "warning";
+                    else
+                        lvl = "success";
+                    end
                     try obj.fig.UserData.app.logMessage(string(payload), lvl, "Stage 3 — Training"); catch; end
                 end
             end

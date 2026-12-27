@@ -250,7 +250,7 @@ function localStyleAxes(ax, style, options)
         if theme == "light"
             ax.Color = style.colors.W;
             ax.XColor = style.colors.K;
-            if numel(ax.YAxis) == 1
+            if isscalar(ax.YAxis)
                 ax.YColor = style.colors.K;
             end
             if isprop(ax, "ZColor"), ax.ZColor = style.colors.K; end

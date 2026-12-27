@@ -58,7 +58,7 @@ function report = exportComsolToH5(modelOrPath, outputH5, options)
         options.ComputeTwoFreqEF (1,1) logical = true
         options.LambdaLaserNm (1,1) double {mustBePositive} = 785.0
         options.CouplingMode (1,1) string = "unconjugated"
-        options.DeflateLevel (1,1) double {mustBeInteger, mustBeInRange(options.DeflateLevel, 0, 9)} = 4
+        options.DeflateLevel (1,1) double {mustBeInteger, mustBeBetween(options.DeflateLevel, 0, 9)} = 4
         options.AppendMode (1,1) logical = false
         options.ComsolPath (1,1) string = ""
         options.Port (1,1) double {mustBePositive, mustBeInteger} = 2036
@@ -236,8 +236,6 @@ function nNodes = exportSingleRegion(model, h5File, geomKey, regionName, ...
     batchSize = min(options.WlBatchSize, nWl);
     exprsUsed = primaryExprs;
     nNodes = 0;
-    coords = [];
-    elements = [];
     E_laserSlice = [];
     [~, iL] = min(abs(wlSub - options.LambdaLaserNm));
 

@@ -14,9 +14,9 @@ function cfg = trainingConfig(options)
 %       ContinueTraining    – Fine-tune flag (logical, false)
 %       RatioLimit          – [min, max] r/p filter (1×2, [0 0.49])
 %       MetricsToTrain      – Target spectral fields (string array or "auto" to discover from DB)
-%       MaxEpochs           – Training epochs (positive int, 50000)
+%       MaxEpochs           – Training epochs (positive int, 2150)
 %       MiniBatchSize       – Mini-batch size (positive int, 1024)
-%       LearningRate        – Initial learning rate (positive, 1e-4)
+%       LearningRate        – Initial learning rate (positive, 1e-3)
 %       Verbose             – Console progress (logical, true)
 %       Holdout             – Fraction for val+test (0-1, 0.2)
 %       ValSplit            – Validation share of holdout (0-1, 0.5)
@@ -32,10 +32,10 @@ function cfg = trainingConfig(options)
 %       TargetLogTransform  – Log1p-transform targets (logical)
 %       Optimizer           – Training optimizer (string)
 %       LossFunction        – Loss function (string)
-%       LearnRateSchedule   – Learning rate schedule (string)
-%       LearnRateDropFactor – Drop factor for piecewise schedule
-%       LearnRateDropPeriod – Drop period for piecewise schedule
-%       GradientThreshold   – Gradient clipping threshold
+%       LearnRateSchedule   – Learning rate schedule (string, "piecewise")
+%       LearnRateDropFactor – Drop factor for piecewise schedule (0.85)
+%       LearnRateDropPeriod – Drop period for piecewise schedule (50)
+%       GradientThreshold   – Gradient clipping threshold (1.0)
 %       GradientThresholdMethod – Gradient clipping method
 %       L2Regularization    – L2 weight decay
 %       Momentum            – SGDM momentum
@@ -85,9 +85,9 @@ arguments
     options.ContinueTraining    (1,1) logical = false
     options.RatioLimit          (1,2) double  = [0, 0.49]
     options.MetricsToTrain      (1,:) string  = "auto"
-    options.MaxEpochs           (1,1) double  {mustBePositive, mustBeInteger} = 10000
+    options.MaxEpochs           (1,1) double  {mustBePositive, mustBeInteger} = 2150
     options.MiniBatchSize       (1,1) double  {mustBePositive, mustBeInteger} = 1024
-    options.LearningRate        (1,1) double  {mustBePositive} = 1e-5
+    options.LearningRate        (1,1) double  {mustBePositive} = 1e-3
     options.Verbose             (1,1) logical = true
     options.Holdout             (1,1) double  {mustBeBetween(options.Holdout,0,1)} = 0.2
     options.ValSplit            (1,1) double  {mustBeBetween(options.ValSplit,0,1)} = 0.5
@@ -108,10 +108,10 @@ arguments
     options.Optimizer            (1,1) string = "adam"
     options.LossFunction         (1,1) string = "mse"
     options.SampleWeighting      (1,1) string {mustBeMember(options.SampleWeighting, ["none", "idw"])} = "none"
-    options.LearnRateSchedule    (1,1) string = "polynomial"
+    options.LearnRateSchedule    (1,1) string = "piecewise"
     options.LearnRateDropFactor  (1,1) double = 0.85
-    options.LearnRateDropPeriod  (1,1) double {mustBePositive, mustBeInteger} = 5
-    options.GradientThreshold    (1,1) double = inf
+    options.LearnRateDropPeriod  (1,1) double {mustBePositive, mustBeInteger} = 50
+    options.GradientThreshold    (1,1) double = 1.0
     options.GradientThresholdMethod (1,1) string = "l2norm"
     options.L2Regularization     (1,1) double {mustBeNonnegative} = 0.0001
     options.Momentum              (1,1) double = 0.9
@@ -152,7 +152,7 @@ end
     % Ensure raw data files have full paths (combine basenames with WorkDir if needed)
     rawDataFiles = options.RawDataFiles;
     for i = 1:numel(rawDataFiles)
-        [fileDir, fileName, ext] = fileparts(rawDataFiles(i));
+        [fileDir, ~, ~] = fileparts(rawDataFiles(i));
         if fileDir == ""  % Just a filename with no directory component
             rawDataFiles(i) = fullfile(options.WorkDir, rawDataFiles(i));
         end

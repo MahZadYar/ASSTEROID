@@ -452,11 +452,7 @@ end
 function found = discoverFilesInPattern(patternOrDir)
 found = {};
 validExts = {'.dat', '.txt', '.csv', '.tsv'};
-if isfolder(patternOrDir)
-    d = dir(patternOrDir);
-else
-    d = dir(patternOrDir);
-end
+d = dir(patternOrDir);
 for k = 1:numel(d)
     if d(k).isdir, continue; end
     [~, ~, ext] = fileparts(d(k).name);
@@ -708,7 +704,7 @@ aliasTable = { ...
 for r = 1:size(aliasTable, 1)
     aliases = aliasTable{r, 1};
     for c = 1:numel(candidateTokens)
-        tok = lower(strtrim(regexprep(candidateTokens{c}, '\s*[\(\[].*?[\)\]]\s*$', '')));
+        tok = strtrim(regexprep(candidateTokens{c}, '\s*[\(\[].*?[\)\]]\s*$', ''));
         if any(strcmpi(tok, aliases))
             cname = aliasTable{r, 2};
             return;
@@ -919,7 +915,7 @@ for mIdx = 1:numel(rawMetrics)
         continue;
     end
 
-    if numel(contributingPairs) == 1
+    if isscalar(contributingPairs)
         srcLabel = contributingPairs{1};
     else
         srcLabel = sprintf('Merged (%d pairs)', numel(contributingPairs));

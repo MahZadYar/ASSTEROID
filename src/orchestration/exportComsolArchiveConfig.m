@@ -57,7 +57,7 @@ function cfg = exportComsolArchiveConfig(options)
         options.LambdaLaserNm (1,1) double {mustBePositive} = 785.0
         options.CouplingMode (1,1) string {mustBeMember(options.CouplingMode, ...
             ["unconjugated", "conjugated", "isotropic_magnitude"])} = "unconjugated"
-        options.DeflateLevel (1,1) double {mustBeInteger, mustBeInRange(options.DeflateLevel, 0, 9)} = 4
+        options.DeflateLevel (1,1) double {mustBeInteger, mustBeBetween(options.DeflateLevel, 0, 9)} = 4
         options.PeriodNm (:,1) double = double.empty(0, 1)
         options.RadiusNm (:,1) double = double.empty(0, 1)
         options.StudyTag (1,1) string = "std2"

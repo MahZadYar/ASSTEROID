@@ -1,8 +1,8 @@
 /**
- * ☄️ ASSTEROID v7.0 Design Tokens
+ * ☄️ ASSTEROID v8.0.0 Design Tokens
  * Authoritative CSS custom properties generated from docs/Pallette.svg
  *
- * Swatch Hierarchy (v7.0 Unified Theme):
+ * Swatch Hierarchy (v8.0.0 Unified OKHSL Theme):
  *   • A Series (Blue   A10–A40): Backgrounds, cards, structural containers & surface fills
  *   • B Series (Purple B50–B60): Primary/action buttons, borders, focus rings & structural rims
  *   • C Series (Teal   C60–C80): Active highlights, selections, progress & verification success
@@ -86,7 +86,7 @@
     --pal-white: #ffffff;
 
     /* =========================================================================
-       SEMANTIC APPLICATION THEME MAPPINGS (v7.0)
+       SEMANTIC APPLICATION THEME MAPPINGS (v8.0.0)
        ========================================================================= */
 
     /* Backgrounds & Fills (A10–A40 Blue Architecture) */

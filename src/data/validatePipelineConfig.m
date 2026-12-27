@@ -16,7 +16,7 @@ arguments
     config struct {mustBeNonmissing(config)}
 end
 
-isValid = false;
+isValid = false; %#ok<NASGU>
 errors = {};
 
 % Check required path fields
@@ -136,7 +136,7 @@ if ~isempty(errors)
     for eIdx = 1:numel(errors)
         errorMsg = sprintf('%s  - %s\n', errorMsg, errors{eIdx});
     end
-    throwAsCaller(MException('validatePipelineConfig:Invalid', errorMsg));
+    throwAsCaller(MException('validatePipelineConfig:Invalid', '%s', char(errorMsg)));
 end
 
 isValid = true;

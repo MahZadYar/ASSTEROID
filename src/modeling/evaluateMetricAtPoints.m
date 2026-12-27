@@ -165,7 +165,7 @@ function values = evaluateFromModel(predictor, baseMetric, seeds, lambdaSamples,
                 lamUm = double(lambdaSamples(:)');
                 Y = predictor.predictPointsBatch(pAll(validPR) * 1e-3, rAll(validPR) * 1e-3, lamUm);
                 if ndims(Y) >= 2 && size(Y, 1) == nnz(validPR) && size(Y, 2) == numel(lamUm)
-                    if ndims(Y) == 2 && tIdx == 1
+                    if ismatrix(Y) && tIdx == 1
                         specMat = double(Y);
                     else
                         specMat = double(Y(:, :, tIdx));
@@ -243,7 +243,7 @@ end
 
 function idx = localFindTargetIndex(baseMetric, targetNames)
     idx = [];
-    cand = [string(baseMetric)];
+    cand = string(baseMetric);
     aliasMap = struct("EE_V","EF_vol", "EF_vol","EE_V", ...
         "EE_S","EF_surf", "EF_surf","EE_S", ...
         "Abs","Absorptance", "Absorptance","Abs", ...

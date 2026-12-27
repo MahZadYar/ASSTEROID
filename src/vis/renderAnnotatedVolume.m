@@ -56,7 +56,7 @@ function hVol = renderAnnotatedVolume(viewer, volData, pVec, rVec, lambdaVec, op
         options.MetricLabel (1,1) string = ""
         options.OverlayMask = []
         options.OverlayColor (1,3) double = [1 1 1]
-        options.OverlayAlpha (1,1) double {mustBeInRange(options.OverlayAlpha, 0, 1)} = 0.25
+        options.OverlayAlpha (1,1) double {mustBeBetween(options.OverlayAlpha, 0, 1)} = 0.25
         options.AxisLabels (1,3) string = ["Lattice Period", "Particle Radius", "Wavelength"]
         options.AxisSymbols (1,3) string = ["p", "r", "λ"]
         options.AxisUnits (1,3) string = ["nm", "nm", "nm"]
@@ -64,7 +64,7 @@ function hVol = renderAnnotatedVolume(viewer, volData, pVec, rVec, lambdaVec, op
         options.FlipLambda (1,1) logical = true
         options.AlphaCurve (1,1) string {mustBeMember(options.AlphaCurve, ["power", "log", "linear", "sigmoid", "exponential"])} = "power"
         options.AlphaGamma (1,1) double {mustBePositive} = 1.5
-        options.AlphaMax (1,1) double {mustBeInRange(options.AlphaMax, 0, 1)} = 1.0
+        options.AlphaMax (1,1) double {mustBeBetween(options.AlphaMax, 0, 1)} = 1.0
     end
 
     volData = double(volData);

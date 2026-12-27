@@ -420,7 +420,6 @@ if opts.ShowIterationPaths && ~canUseAnalyticalGradients
         'FiniteDifferenceStepSize', 0.005);
 end
 
-pathNmScale = 1;  % Reserved; nm scaling removed — sqp line search handles step size.
 
 %% Attach per-iteration tracker only when capturing iteration paths for visualisation.
 % For normal (non-ShowIterationPaths) runs, no OutputFcn is needed and skipping it
@@ -809,7 +808,7 @@ for i = 1:height(localSolTable)
 
     % Attach iteration path if available (matched by sequential index)
     if i <= numel(iterPaths) && ~isempty(iterPaths{i})
-        pathCell = {iterPaths{i}};
+        pathCell = iterPaths(i);
     else
         pathCell = {[]};
     end
@@ -979,7 +978,6 @@ if ~isfield(model, 'net') || ~isa(model.net, 'dlnetwork')
     return;
 end
 
-avgVal = nan;
 avgGrad = [0; 0];
 
 try

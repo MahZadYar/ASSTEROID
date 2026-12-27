@@ -55,7 +55,7 @@ classdef SpectralStorage
             % Measure original raw byte footprint of spectral fields
             rawBytes = 0;
             for i = 1:numel(specFields)
-                v = SOut.(specFields(i));
+                v = SOut.(specFields(i)); %#ok<NASGU>
                 w = whos("v");
                 rawBytes = rawBytes + w.bytes;
             end

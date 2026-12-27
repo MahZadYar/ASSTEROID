@@ -208,10 +208,10 @@ function state = initializeState()
     state.lambdaLaser = 785; % nm
     state.pLimits = [400, 1400]; % nm
     state.rLimits = [10, 500]; % nm
-    state.stokesShiftLimits = [100, 3600]; % cm^-1
+    state.stokesShiftLimits = [100, 4200]; % cm^-1
     state.stokesShiftResolution = 5; % cm^-1
     state.linkMetricsToGrid = true;
-    state.metricsShiftLimits = [100, 3600]; % cm^-1
+    state.metricsShiftLimits = [100, 4200]; % cm^-1
 
     % Analyte spectrum for weighted metrics (optional)
     state.analyteSpectrumFile = "";
@@ -621,7 +621,7 @@ function updateVisualization(src, eventData, fig)
             cmap = flipud(cmap);
         end
     catch
-        cmap = parula(256);
+        cmap = interp1([0.00 0.08 0.16 0.24 0.32 0.41 0.50 0.59 0.68 0.76 0.84 0.92 1.00], [0.000 0.004 0.090; 0.012 0.000 0.200; 0.031 0.000 0.314; 0.239 0.000 0.439; 0.365 0.000 0.651; 0.498 0.000 0.878; 0.447 0.369 0.757; 0.153 0.573 0.553; 0.282 0.698 0.675; 0.420 0.820 0.796; 0.988 0.851 0.624; 1.000 0.925 0.804; 1.000 0.973 0.922], linspace(0, 1, 256), "linear");
     end
 
     axes = fig.UserData.axes;
@@ -728,7 +728,7 @@ function updateSlice(~, eventData, fig)
             cmap = flipud(cmap);
         end
     catch
-        cmap = parula(256);
+        cmap = interp1([0.00 0.08 0.16 0.24 0.32 0.41 0.50 0.59 0.68 0.76 0.84 0.92 1.00], [0.000 0.004 0.090; 0.012 0.000 0.200; 0.031 0.000 0.314; 0.239 0.000 0.439; 0.365 0.000 0.651; 0.498 0.000 0.878; 0.447 0.369 0.757; 0.153 0.573 0.553; 0.282 0.698 0.675; 0.420 0.820 0.796; 0.988 0.851 0.624; 1.000 0.925 0.804; 1.000 0.973 0.922], linspace(0, 1, 256), "linear");
     end
 
     ax4 = fig.UserData.axes.slice;
@@ -842,7 +842,7 @@ function update3DVolume(~, ~, fig)
             cmap = flipud(cmap);
         end
     catch
-        cmap = parula(4095);
+        cmap = interp1([0.00 0.08 0.16 0.24 0.32 0.41 0.50 0.59 0.68 0.76 0.84 0.92 1.00], [0.000 0.004 0.090; 0.012 0.000 0.200; 0.031 0.000 0.314; 0.239 0.000 0.439; 0.365 0.000 0.651; 0.498 0.000 0.878; 0.447 0.369 0.757; 0.153 0.573 0.553; 0.282 0.698 0.675; 0.420 0.820 0.796; 0.988 0.851 0.624; 1.000 0.925 0.804; 1.000 0.973 0.922], linspace(0, 1, 4095), "linear");
     end
 
     % Create alpha map

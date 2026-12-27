@@ -379,52 +379,6 @@ end
 end
 
 %% ========================================================================
-function metrics = extractMetrics(allData, metricNames, numPoints)
-% extractMetrics  Extract metric values as matrix from data struct.
-metrics = extractSamplingMetrics(allData, metricNames, numPoints);
-end
-
-%% ========================================================================
-function metrics = extractMetricsFromPredictions(predictions, metricNames, numPoints)
-% extractMetricsFromPredictions  Extract metrics from prediction struct.
-
-if isempty(metricNames)
-    metrics = zeros(numPoints, 0);
-    return;
-end
-
-numMetrics = numel(metricNames);
-metrics = zeros(numPoints, numMetrics);
-
-for i = 1:numMetrics
-    metricName = metricNames{i};
-    fieldName = matlab.lang.makeValidName(metricName);
-    avgFieldName = matlab.lang.makeValidName([metricName, "_avg"]);
-    
-    % Prefer averaged field if available
-    if isfield(predictions, avgFieldName)
-        values = double(predictions.(avgFieldName)(:));
-    elseif isfield(predictions, fieldName)
-        field3D = double(predictions.(fieldName));
-        values = mean(field3D, 3, "omitnan");
-        values = values(:);
-    else
-        warning("loadSamplingData:PredictionMetricNotFound", ...
-            "Metric '%s' not found in predictions. Using zeros.", metricName);
-        values = zeros(numPoints, 1);
-    end
-    
-    if numel(values) ~= numPoints
-        error("loadSamplingData:PredictionSizeMismatch", ...
-            "Metric '%s' has %d entries but expected %d.", ...
-            metricName, numel(values), numPoints);
-    end
-    
-    metrics(:, i) = values;
-end
-end
-
-%% ========================================================================
 function validateSamples(samples)
 % validateSamples  Validate loaded samples structure.
 

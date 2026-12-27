@@ -78,7 +78,6 @@ zVec = double(z(:));
 
 % Determine mode: spectral matrix vs per-point values
 [nr, nc] = size(v);
-spectralMode = false;
 if nr == N && nc > 1 && numel(zVec) == nc
     spectralMode = true; % v: [N x M], z: length M
 elseif nr == N && nc == 1 && numel(zVec) == N
@@ -86,7 +85,7 @@ elseif nr == N && nc == 1 && numel(zVec) == N
 else
     % Try transpose if needed
     if nc == N && nr > 1 && numel(zVec) == nr
-        v = v.'; [nr, nc] = size(v); spectralMode = true;
+        v = v.'; spectralMode = true;
     else
         error('buildSpectralVolume:ShapeUnrecognized','Expected v as [N x M] with z length M, or v as [N x 1] with z length N.');
     end

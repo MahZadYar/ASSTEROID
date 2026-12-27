@@ -54,20 +54,16 @@ end
     end
 
     if isDark
-        colBg     = [6, 8, 18]/255;
         colAxBg   = [12, 16, 32]/255;
         colText   = [0.90, 0.93, 0.96];
-        colSub    = [0.60, 0.68, 0.76];
         colGrid   = [0.22, 0.28, 0.38];
         colT1     = [72, 178, 172]/255;  % ASSTEROID Teal (#48b2ac) (Tier 1: Holdout)
         colT2     = [153, 78, 243]/255;  % ASSTEROID Purple (#994ef3) (Tier 2: IDW)
         colT3     = [235, 179, 79]/255;  % ASSTEROID Gold (#ebb34f) (Tier 3: Optima RoI)
         colT4     = [128, 154, 236]/255; % ASSTEROID Blue A70 (#809aec) (Tier 4: FEM-verified optima)
     else
-        colBg     = [0.98, 0.98, 0.99];
         colAxBg   = [1.00, 1.00, 1.00];
         colText   = [0.10, 0.12, 0.16];
-        colSub    = [0.35, 0.40, 0.48];
         colGrid   = [0.85, 0.88, 0.92];
         colT1     = [39, 146, 141]/255;  % Teal base
         colT2     = [127, 0, 224]/255;   % Purple base
