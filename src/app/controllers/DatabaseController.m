@@ -151,16 +151,49 @@ classdef DatabaseController < handle
                         obj.broadcastStatus();
 
                     case "UpdateMetadata"
+                        if ~isfield(sess.db, "Global") || ~isstruct(sess.db.Global)
+                            sess.db.Global = struct();
+                        end
                         if isfield(eventData, "projectName"), sess.db.Global.ProjectName = string(eventData.projectName); end
-                        if isfield(eventData, "authors"),     sess.db.Global.Authors = string(eventData.authors); end
+                        if isfield(eventData, "authors"),     sess.db.Global.Authors     = string(eventData.authors); end
+                        if isfield(eventData, "geometry"),    sess.db.Global.Geometry    = string(eventData.geometry); end
+                        if isfield(eventData, "substrate"),   sess.db.Global.Substrate   = string(eventData.substrate); end
+                        if isfield(eventData, "solver"),      sess.db.Global.Solver      = string(eventData.solver); end
+                        if isfield(eventData, "designSpace"), sess.db.Global.DesignSpace = string(eventData.designSpace); end
+                        if isfield(eventData, "metricNames"), sess.db.Global.MetricNames = string(eventData.metricNames); end
                         if isfield(eventData, "description"), sess.db.Global.Description = string(eventData.description); end
-                        if isfield(eventData, "paperDOI"),    sess.db.Global.PaperDOI = string(eventData.paperDOI); end
                         sess.markDirty();
                         if ~isempty(fig_) && isvalid(fig_)
                             fig_.UserData.db = sess.db;
                             fig_.UserData.dbDirty = true;
                         end
                         obj.broadcastStatus();
+
+                    case "AutoFillMetadata"
+                        if ~isfield(sess.db, "Global") || ~isstruct(sess.db.Global)
+                            sess.db.Global = struct();
+                        end
+                        meta = summarizeProjectMetadata(sess.db);
+                        updated = false;
+                        if strlength(meta.autoDesignSpace) > 0
+                            sess.db.Global.DesignSpace = meta.autoDesignSpace;
+                            updated = true;
+                        end
+                        if strlength(meta.autoMetricNames) > 0
+                            sess.db.Global.MetricNames = meta.autoMetricNames;
+                            updated = true;
+                        end
+                        if updated
+                            sess.markDirty();
+                            if ~isempty(fig_) && isvalid(fig_)
+                                fig_.UserData.db = sess.db;
+                                fig_.UserData.dbDirty = true;
+                            end
+                            obj.sendProgress("Auto-filled project metadata from loaded database branches.");
+                            obj.broadcastStatus();
+                        else
+                            obj.sendProgress("No simulation or prediction branches loaded yet to auto-detect metadata.");
+                        end
 
                     case "InspectDb"
                         treeData = DatabaseController.serializeToTree(sess.db, "db", 4);

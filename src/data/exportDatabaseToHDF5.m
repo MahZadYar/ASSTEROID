@@ -28,6 +28,22 @@ function exportDatabaseToHDF5(db, h5File)
         delete(h5File);
     end
 
+    % Auto-fill empty DesignSpace / MetricNames attributes on local copy
+    if isfield(db, "Global") && isstruct(db.Global)
+        try
+            meta = summarizeProjectMetadata(db);
+            if (~isfield(db.Global, "DesignSpace") || strlength(strtrim(string(db.Global.DesignSpace))) == 0) ...
+                    && strlength(meta.autoDesignSpace) > 0
+                db.Global.DesignSpace = meta.autoDesignSpace;
+            end
+            if (~isfield(db.Global, "MetricNames") || strlength(strtrim(string(db.Global.MetricNames))) == 0) ...
+                    && strlength(meta.autoMetricNames) > 0
+                db.Global.MetricNames = meta.autoMetricNames;
+            end
+        catch
+        end
+    end
+
     % Stamp root software version attribute and walk the struct recursively
     writeAttribute(h5File, "/", "software_version", "ASSTEROID v" + assteroidVersion());
     walkStruct(db, "/", h5File);
@@ -36,6 +52,9 @@ function exportDatabaseToHDF5(db, h5File)
 end
 
 function walkStruct(s, currentPath, h5File)
+    if isempty(s) || ~isscalar(s)
+        return;
+    end
     fields = fieldnames(s);
     
     for i = 1:numel(fields)

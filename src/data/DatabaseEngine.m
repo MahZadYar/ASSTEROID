@@ -115,6 +115,7 @@ classdef DatabaseEngine
                 if strlength(targetFolder) > 0
                     db.Global.WorkDir = string(targetFolder);
                 end
+                db.Global = DatabaseEngine.stampAutoMetadata(db);
             end
 
             % Estimate in-memory byte size
@@ -184,6 +185,7 @@ classdef DatabaseEngine
                 if strlength(targetFolder) > 0
                     db.Global.WorkDir = string(targetFolder);
                 end
+                db.Global = DatabaseEngine.stampAutoMetadata(db);
             end
 
             sInfo = whos('db');
@@ -316,6 +318,22 @@ classdef DatabaseEngine
     end
 
     methods (Static, Access = private)
+
+        function g = stampAutoMetadata(db)
+            g = db.Global;
+            try
+                meta = summarizeProjectMetadata(db);
+                if (~isfield(g, "DesignSpace") || strlength(strtrim(string(g.DesignSpace))) == 0) ...
+                        && strlength(meta.autoDesignSpace) > 0
+                    g.DesignSpace = meta.autoDesignSpace;
+                end
+                if (~isfield(g, "MetricNames") || strlength(strtrim(string(g.MetricNames))) == 0) ...
+                        && strlength(meta.autoMetricNames) > 0
+                    g.MetricNames = meta.autoMetricNames;
+                end
+            catch
+            end
+        end
 
         function emitLog(reporter, msg, type)
             timestamp = string(datetime("now", "Format", "HH:mm:ss"));

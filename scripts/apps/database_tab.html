@@ -184,6 +184,71 @@
         justify-content: center;
         color: var(--text-secondary);
     }
+
+    /* Project Metadata layout & auto-detected chips */
+    .section-header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 6px;
+    }
+    .section-header-row .section-title {
+        margin-bottom: 0;
+    }
+    .meta-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
+    .meta-hint {
+        margin-top: 3px;
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        color: var(--text-secondary);
+        line-height: 1.3;
+        word-break: break-word;
+    }
+    .meta-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 4px;
+    }
+    .meta-chip {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: var(--radius-full);
+        font-family: var(--font-mono);
+        font-size: 9.5px;
+        line-height: 1.4;
+        border: 1px solid var(--border);
+        background: rgba(127, 0, 224, 0.14);
+        color: var(--pal-b80);
+    }
+    .meta-chip.family {
+        background: rgba(39, 146, 141, 0.14);
+        border-color: var(--success-border);
+        color: var(--pal-c80);
+    }
+    .field textarea {
+        width: 100%;
+        box-sizing: border-box;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 11px;
+        padding: 5px 8px;
+        resize: vertical;
+        min-height: 44px;
+        line-height: 1.35;
+    }
+    .field textarea:focus {
+        outline: none;
+        border-color: var(--pal-c70);
+    }
 </style>
 <script type="text/javascript">
 function setup(htmlComponent) {
@@ -300,9 +365,17 @@ function updateMetadata() {
     window.htmlComponent.sendEventToMATLAB("UpdateMetadata", {
         projectName: val("projectName"),
         authors: val("authors"),
-        description: val("description"),
-        paperDOI: val("paperDOI")
+        geometry: val("geometry"),
+        substrate: val("substrate"),
+        solver: val("solver"),
+        designSpace: val("designSpace"),
+        metricNames: val("metricNames"),
+        description: val("description")
     });
+}
+
+function autoFillMetadata() {
+    window.htmlComponent.sendEventToMATLAB("AutoFillMetadata", {});
 }
 
 function exportHDF5() {
@@ -429,8 +502,57 @@ function updateStatus(d) {
     // Metadata fields (only fill if not actively editing)
     fillIfFocused("projectName", d.projectName);
     fillIfFocused("authors", d.authors);
+    fillIfFocused("geometry", d.geometry);
+    fillIfFocused("substrate", d.substrate);
+    fillIfFocused("solver", d.solver);
+    fillIfFocused("designSpace", d.designSpace);
+    fillIfFocused("metricNames", d.metricNames);
     fillIfFocused("description", d.description);
-    fillIfFocused("paperDOI", d.paperDOI);
+
+    // Dynamic auto-detected placeholders, hint line & metric chips
+    var dsInput = document.getElementById("designSpace");
+    var dsHint = document.getElementById("designSpaceHint");
+    var autoDS = (d.autoDesignSpace || "").trim();
+    if (dsInput) {
+        dsInput.placeholder = autoDS ? autoDS : "Auto-detected from db.Sim / db.Schema...";
+    }
+    if (dsHint) {
+        var curDS = (d.designSpace || "").trim();
+        if (autoDS && autoDS !== curDS) {
+            dsHint.textContent = "Detected: " + autoDS;
+            dsHint.style.display = "block";
+        } else {
+            dsHint.textContent = "";
+            dsHint.style.display = "none";
+        }
+    }
+
+    var mnInput = document.getElementById("metricNames");
+    var autoMN = (d.autoMetricNames || "").trim();
+    if (mnInput) {
+        mnInput.placeholder = autoMN ? autoMN : "Auto-detected from db.Sim / db.Pred...";
+    }
+
+    var chipsEl = document.getElementById("metricChips");
+    if (chipsEl) {
+        var rawMetrics = Array.isArray(d.detectedMetrics)
+            ? d.detectedMetrics
+            : (d.detectedMetrics ? [d.detectedMetrics] : []);
+        chipsEl.innerHTML = "";
+        if (rawMetrics.length > 0) {
+            rawMetrics.forEach(function(lbl) {
+                var text = String(lbl || "").trim();
+                if (!text) return;
+                var chip = document.createElement("span");
+                chip.className = "meta-chip" + (text.charAt(0) === "+" ? " family" : "");
+                chip.textContent = text;
+                chipsEl.appendChild(chip);
+            });
+            chipsEl.style.display = "flex";
+        } else {
+            chipsEl.style.display = "none";
+        }
+    }
 }
 
 function fillIfEmpty(id, value) {
@@ -864,22 +986,49 @@ function buildTreeNode(node, startOpen) {
 
         <!-- Metadata section -->
         <div class="section">
-            <div class="section-title open">Project Metadata</div>
-            <div class="field">
-                <label>Project Name</label>
-                <input type="text" id="projectName" value="ASSTEROID" onblur="updateMetadata()">
+            <div class="section-header-row">
+                <div class="section-title open" onclick="this.classList.toggle('open'); var b=this.parentElement.nextElementSibling; if(b) b.style.display=(b.style.display==='none'?'':'none');">Project Metadata</div>
+                <button type="button" class="analyte-mini-btn" onclick="autoFillMetadata()" title="Auto-fill design parameter space and metric names from loaded database">&#8635; Auto-detect</button>
             </div>
-            <div class="field">
-                <label>Authors</label>
-                <input type="text" id="authors" value="" placeholder="Author names..." onblur="updateMetadata()">
-            </div>
-            <div class="field">
-                <label>Description</label>
-                <input type="text" id="description" value="" placeholder="Project description..." onblur="updateMetadata()">
-            </div>
-            <div class="field">
-                <label>Paper DOI</label>
-                <input type="text" id="paperDOI" value="" placeholder="10.xxxx/..." onblur="updateMetadata()">
+            <div>
+                <div class="field">
+                    <label>Project Name</label>
+                    <input type="text" id="projectName" value="ASSTEROID" placeholder="e.g. REE-AuNPoM-Hex" onblur="updateMetadata()">
+                </div>
+                <div class="meta-row">
+                    <div class="field">
+                        <label>Authors</label>
+                        <input type="text" id="authors" value="" placeholder="Names / affiliation..." onblur="updateMetadata()">
+                    </div>
+                    <div class="field">
+                        <label>Solver / Engine</label>
+                        <input type="text" id="solver" value="" placeholder="e.g. COMSOL 6.4" onblur="updateMetadata()">
+                    </div>
+                </div>
+                <div class="meta-row">
+                    <div class="field">
+                        <label>Geometry</label>
+                        <input type="text" id="geometry" value="" placeholder="e.g. Hex-Sphr-Au" onblur="updateMetadata()">
+                    </div>
+                    <div class="field">
+                        <label>Substrate</label>
+                        <input type="text" id="substrate" value="" placeholder="e.g. Au-IBC (McPeak)" onblur="updateMetadata()">
+                    </div>
+                </div>
+                <div class="field">
+                    <label>Design Parameter Space</label>
+                    <input type="text" id="designSpace" value="" placeholder="Auto-detected from db.Sim / db.Schema..." onblur="updateMetadata()">
+                    <div id="designSpaceHint" class="meta-hint" style="display:none;"></div>
+                </div>
+                <div class="field">
+                    <label>Target Metrics</label>
+                    <input type="text" id="metricNames" value="" placeholder="Auto-detected from db.Sim / db.Pred..." onblur="updateMetadata()">
+                    <div id="metricChips" class="meta-chips" style="display:none;"></div>
+                </div>
+                <div class="field">
+                    <label>Description / Notes</label>
+                    <textarea id="description" rows="2" placeholder="Study scope, boundary conditions, or sweep notes..." onblur="updateMetadata()"></textarea>
+                </div>
             </div>
         </div>
 

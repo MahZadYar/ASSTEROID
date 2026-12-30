@@ -12,22 +12,26 @@ function db = createDatabaseStruct(options)
 %   Name-Value Arguments:
 %       ProjectName  - string (default: "ASSTEROID")
 %       Authors      - string (default: "")
-%       PaperDOI     - string (default: "")
 %       Geometry     - string (default: "Hex-Sphr-Au")
 %       Substrate    - string (default: "McPeak-HFilm")
+%       Solver       - string (default: "")
+%       DesignSpace  - string (default: "")
+%       MetricNames  - string (default: "")
 %       Description  - string (default: "")
 %
 %   Output:
 %       db - struct with empty branches: Global, Sim, Interp, Pred, Optima, Basins, Model, RI
 %
-%   See also: populateBranch, exportDatabaseToHDF5
+%   See also: populateBranch, exportDatabaseToHDF5, summarizeProjectMetadata
 
     arguments
         options.ProjectName (1,1) string = "ASSTEROID"
         options.Authors     (1,1) string = ""
-        options.PaperDOI    (1,1) string = ""
         options.Geometry    (1,1) string = "Hex-Sphr-Au"
         options.Substrate   (1,1) string = "McPeak-HFilm"
+        options.Solver      (1,1) string = ""
+        options.DesignSpace (1,1) string = ""
+        options.MetricNames (1,1) string = ""
         options.Description (1,1) string = ""
     end
 
@@ -41,9 +45,11 @@ function db = createDatabaseStruct(options)
         'DateCreated', string(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')), ...
         'ProjectName', options.ProjectName, ...
         'Authors', options.Authors, ...
-        'PaperDOI', options.PaperDOI, ...
         'Geometry', options.Geometry, ...
         'Substrate', options.Substrate, ...
+        'Solver', options.Solver, ...
+        'DesignSpace', options.DesignSpace, ...
+        'MetricNames', options.MetricNames, ...
         'Description', options.Description ...
     );
 
