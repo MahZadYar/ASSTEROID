@@ -39,7 +39,7 @@ results = runTrainingWorkflow(cfg, reporter);
 Output:
 ```
   Checkpoint enabled: every 10 epoch
-    Location: C:\Users\...\DNNCheckpoints\prl_sweep_model\
+    Location: <WorkDir>/DNNCheckpoints/<modelname>/
 ```
 
 ---
@@ -225,7 +225,7 @@ if CheckpointFrequency specified AND > 0:
         ✓ auto-generate: WorkDir/DNNCheckpoints/{modelname}
     endif
     if path is OneDrive/cloud:
-        ✓ use C:/tmp temporarily
+        ✓ use <tempdir>/ASSTEROID_DNNCheckPoints/ temporarily
         ✓ copy back after training
     else:
         ✓ create local path if needed
@@ -273,8 +273,8 @@ endif
 
 2. On OneDrive: temporary files were cleaned up after training
    ```
-   Look in: D:\data\DNNCheckpoints\{modelname}\ 
-   (NOT in C:\tmp\)
+   Look in: <WorkDir>/DNNCheckpoints/<modelname>/
+   (NOT in <tempdir>/)
    ```
 
 3. Check console output during training for status message
@@ -289,11 +289,11 @@ endif
 1. Use a local directory instead of network/OneDrive:
    ```matlab
    cfg = trainingConfig(...
-       CheckpointPath = "C:\Users\YourName\AppData\Local\Temp\checkpoints", ...
+       CheckpointPath = fullfile(tempdir, "checkpoints"), ...
        CheckpointFrequency = 10);
    ```
 
-2. On restricted systems, use `C:\tmp\` as checkpoint path
+2. On restricted systems, specify any writable local directory outside cloud-synced folders.
 
 ---
 

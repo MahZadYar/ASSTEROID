@@ -20,7 +20,7 @@
     .\Codebase\ASSTEROID\scripts\pipeline\run_export_comsol_h5.ps1
 
 .EXAMPLE
-    .\Codebase\ASSTEROID\scripts\pipeline\run_export_comsol_h5.ps1 -MatlabCmd "inspectComsolModel('D:\~Projects\COMSOL\SERS\Hexagonal Lattice\Hexagonal Lattice SERS Sphere.mph')"
+    .\Codebase\ASSTEROID\scripts\pipeline\run_export_comsol_h5.ps1 -MatlabCmd "inspectComsolModel('path/to/REE-AuNPoM-Hex_unitcell.mph')"
 #>
 [CmdletBinding()]
 param(

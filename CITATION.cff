@@ -10,7 +10,7 @@ authors:
 title: "ASSTEROID: Adaptive Sampling, Surrogate Training, Exploration and Refinement for Optimal Inverse Design"
 abstract: "Publication-release MATLAB inverse-design suite accompanying REE-AuNPoM-Hex ('Raman Enhancement Efficacy: A Spatially and Spectrally Aware Design Metric for Plasmonic SERS Metasurfaces'), featuring a seven-stage MVC GUI and scriptable CLI workflows for COMSOL sweep ingestion, adaptive sampling, dual-frame ray_tensor physics-informed surrogate training, nine-analyte spectral integration, watershed modal-basin optimization with analytical dlgradient MultiStart refinement, headless COMSOL 6.4 LiveLink HDF5 export, and OKHSL visualization."
 version: 8.0.0
-date-released: 2026-12-30
+date-released: 2027-01-01
 license: MIT
 url: "https://github.com/MahZadYar/ASSTEROID"
 repository-code: "https://github.com/MahZadYar/ASSTEROID"

@@ -293,5 +293,6 @@ Please cite both the `ASSTEROID` software release (see [`CITATION.cff`](CITATION
 
 Released under the [MIT License](LICENSE).
 
-- **Maziar Moussavi** — Institute of Materials Science, Kaunas University of Technology ([maziar.moussavi@ktu.lt](mailto:maziar.moussavi@ktu.lt))
-- **Prof. Sigitas Tamulevičius** — Institute of Materials Science & Department of Physics, Kaunas University of Technology ([sigitas.tamulevicius@ktu.lt](mailto:sigitas.tamulevicius@ktu.lt))
+- **Maziar Moussavi** — Institute of Materials Science, Kaunas University of Technology
+- **Prof. Sigitas Tamulevičius** — Institute of Materials Science & Department of Physics, Kaunas University of Technology
+- For bug reports, questions, or reproducibility inquiries, please open an issue at [GitHub Issues](https://github.com/MahZadYar/ASSTEROID/issues).

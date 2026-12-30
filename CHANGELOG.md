@@ -4,7 +4,7 @@ All notable changes to **ASSTEROID** (*Adaptive Sampling, Surrogate Training, Ex
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [8.0.0] - 2026-12-30
+## [8.0.0] - 2027-01-01
 
 Publication & Zenodo DOI release aligned with **`REE-AuNPoM-Hex`**: *Raman Enhancement Efficacy: A Spatially and Spectrally Aware Design Metric for Plasmonic SERS Metasurfaces* (Maziar Moussavi & Sigitas Tamulevičius, Institute of Materials Science, Kaunas University of Technology).
 
