@@ -4,7 +4,7 @@ All notable changes to **ASSTEROID** (*Adaptive Sampling, Surrogate Training, Ex
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [8.0.0] - 2026-12-26
+## [8.0.0] - 2026-12-30
 
 Publication & Zenodo DOI release aligned with **`REE-AuNPoM-Hex`**: *Raman Enhancement Efficacy: A Spatially and Spectrally Aware Design Metric for Plasmonic SERS Metasurfaces* (Maziar Moussavi & Sigitas Tamulevičius, Institute of Materials Science, Kaunas University of Technology).
 
@@ -12,6 +12,7 @@ Publication & Zenodo DOI release aligned with **`REE-AuNPoM-Hex`**: *Raman Enhan
 - **Centralized Version & Provenance SSoT**: Added [`src/utils/assteroidVersion.m`](src/utils/assteroidVersion.m) (`8.0.0`, `REE-AuNPoM-Hex`) and stamped `SoftwareVersion` into `db.Global` (`createDatabaseStruct`, `DatabaseEngine.saveDatabase`, `saveDatabaseAsync`), HDF5 root attribute `software_version` (`exportDatabaseToHDF5`), and `AssteroidSession.getStatusStruct()`.
 - **Canonical Deduplication Utility**: Added [`src/data/dedupGeometries.m`](src/data/dedupGeometries.m) supporting `(period, radius)` and legacy `(p, r)` coordinates, configurable rounding tolerance, `Keep="first"|"last"`, and preservation of shared `[1 x L]` spectral axes.
 - **Zenodo & Release Readiness**: Added flat GitHub-format [`.zenodo.json`](.zenodo.json), this `CHANGELOG.md`, and automated release-readiness verification (`tests/test_v8_release_readiness.m`).
+- **Structured Project Metadata References**: Replaced the premature `PaperDOI` field in `db.Global` with canonical system metadata (`Geometry`, `Substrate`, `Solver`) and machine-readable identifier reference arrays (`DesignParams`, `TargetMetrics`), auto-detected from `db.Schema`, `db.Sim`, and `db.Pred` via [`src/data/summarizeProjectMetadata.m`](src/data/summarizeProjectMetadata.m) on save, HDF5 export, status refresh, and Stage 0 **Auto-detect** (`AutoFillMetadata`).
 
 ### Changed
 - **Default 12h Piecewise `ray_tensor` Training Schedule**: Preserved and promoted the calibrated publication training defaults (`MaxEpochs=2150`, `LearningRate=1e-3`, `LearnRateSchedule="piecewise"`, `LearnRateDropFactor=0.85`, `LearnRateDropPeriod=50`, `GradientThreshold=1.0`, `FeatureSchema="v4_ray"`) across `trainingConfig.m`, `train_surrogate_dnn.m`, `TrainingController.m`, `training_tab.html`, `run_dnn_pipeline.m`, and `test_ray_tensor.m`.
@@ -19,7 +20,7 @@ Publication & Zenodo DOI release aligned with **`REE-AuNPoM-Hex`**: *Raman Enhan
 - **Portable Checkpoint Paths**: Replaced hardcoded `C:/tmp/DNNCheckPoints` primary paths with `fullfile(tempdir, "ASSTEROID_DNNCheckPoints")` / `_archive` in `train_surrogate_dnn.m` and `TrainingController.m` (retaining legacy read-only lookup fallback when present).
 - **Refactored Data & Physics Utilities**: Converted `remove_allData_duplicates.m` (delegating to `dedupGeometries`) and `remove_extremes.m` into clean validated functions; converted `src/physics/corr_calc.m` into a dual-mode utility computing hexagonal loading factors (`[kappa_S, kappa_V] = corr_calc(period, radius)`) and pairwise log-correlations.
 - **Canonical Nomenclature, Windows & Monotonic 9-Gas Order**: Reordered `getBuiltInAnalyteCatalog.m` and UI badges monotonically by dominant Stokes shift (`SF6`, `SO2`, `CO2`, `C2H2`, `H2S`, `CH4`, `C2H4`, `NH3`, `H2O`); standardized default dimensionless windows to `[0.70, 1.80] x [0.10, 0.98]` and Raman shift windows to `[100, 4200] cm^-1`; replaced legacy `Stokes frame` / `bare efficacy` / `#00e8ff` cyan / `parula` strings across UI, JS, CLI scripts, and docs; scrubbed legacy grant labels from all active files.
-- **Modernized CLI Scripts & HTML5/CSS UI**: Updated all HTML views, CSS headers (`.v8-version-pill` alongside `.v7-version-pill`), `matlab_bridge.js` OKHSL toasts, standalone apps, and `scripts/{pipeline,sampling}/*.m` to `v8.0.0`, `database.mat`, `ray_tensor_model.mat`, and `REE-AuNPoM-Hex_dataset.h5` / `REE-AuNPoM-Hex_ray_tensor.onnx`.
+- **Modernized CLI Scripts & HTML5/CSS UI**: Updated all HTML views, CSS headers (`.v8-version-pill` alongside `.v7-version-pill`), `matlab_bridge.js` OKHSL toasts, standalone apps, and `scripts/{pipeline,sampling}/*.m` to `v8.0.0`, `database.mat`, `ray_tensor_model.mat`, and `REE-AuNPoM-Hex_dataset.h5` / `REE-AuNPoM-Hex_ray_tensor.onnx`; redesigned the Stage 2 Adaptive Sampling tab (`adaptive_sampling_app.html`) to match the unified OKHSL layout across Stages 0–6.
 - **Documentation & Tests**: Overhauled `README.md`, `CITATION.cff`, `docs/*.md`, and `src/orchestration/CONVENTIONS.md` to match the final manuscript (11 canonical `m|n_p±` basins, 132 primary / 165 total optima, 3-pillar `REE-AuNPoM-Hex` ecosystem); hardened `test_database_engine.m`, `test_nan_points_extraction.m`, `test_reproduce_bug.m`, and `test_pipeline.m` for portable execution.
 
 ### Fixed
@@ -28,6 +29,9 @@ Publication & Zenodo DOI release aligned with **`REE-AuNPoM-Hex`**: *Raman Enhan
 - **`remove_extremes.m` Syntax Error (`ENDCT2`)** and **`audit_simulation_consistency.m` Duplicate Branch (`IFBDUP`)**.
 - **Missing `fig.UserData.app.resolveRefractiveIndexStruct` Binding** called by `DatabaseController.m`.
 - **Zero-Warning Static Analysis**: Resolved all `codeIssues` errors and warnings across `src/`, `scripts/`, and `tools/`, upgrading `mustBeInRange` validators to `mustBeBetween`.
+- **Console Log-Level Classification**: Replaced substring `/fault/` matching in `console_panel.html` with word-boundary `classifyLogLevel(text)` so informational `"default"` messages (e.g., default analyte/RI loads) are never colored red as errors.
+- **HDF5 Empty Struct-Array Export Guard**: Guarded `exportDatabaseToHDF5>walkStruct` against empty and non-scalar struct arrays (such as `db.Basins.polygons`), fixing crashes when exporting freshly initialized databases.
+- **R2026a `uihtml` String-Scalar Coercion**: Added `asText()` / `asList()` helpers in `database_tab.html` to safely unwrap 1-element JS arrays emitted by MATLAB R2026a `sendEventToHTMLSource`, eliminating `TypeError` warnings on `DbStatus` across all 7 tabs.
 
 ## [7.7.1] - 2026-12-20
 - Maintenance alignment and baseline calibration prior to the `v8.0.0` publication release.
