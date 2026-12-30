@@ -392,6 +392,34 @@
     var lastLogMsg = "";
     var lastLogTimeMs = 0;
 
+    function classifyLogLevel(text) {
+        if (!text) return "info";
+        var s = String(text);
+        var isBenignCount = /\b(?:0|no|zero)\s+(?:errors?|warnings?|failures?|failed)\b|\b(?:errors?|warnings?|failed)\s*[:=]\s*0\b/i.test(s);
+        var isFilenameFail = /failed_nan_points/i.test(s);
+        var isMetricError = /\b(?:max|mean|median|min|rel|relative|abs|absolute|midpoint|interp|interpolation|reconstruction|percentage|log|lin|rms|nrms|nrmse|rmse|mae|std|int|integration|prediction)\s+error\b/i.test(s);
+        var hasExplicitErrorPrefix = /^(?:\[?\s*error\b|error\s*:|error\s+(?:in|using)\b|\[js error\]|\[promise rejection\]|\{\s*error\b)/i.test(s);
+
+        if (hasExplicitErrorPrefix) {
+            return "error";
+        }
+        if (!isBenignCount && !isFilenameFail) {
+            if (/\b(?:exception|fatal|segfault|crashed|failed)\b/i.test(s)) {
+                return "error";
+            }
+            if (!isMetricError && /\b(?:error|fault)\b/i.test(s)) {
+                return "error";
+            }
+        }
+        if (!isBenignCount && /\b(?:warn|warning)\b/i.test(s)) {
+            return "warning";
+        }
+        if (/\b(?:complete|completed|passed|success|successfully|saved)\b/i.test(s)) {
+            return "success";
+        }
+        return "info";
+    }
+
     function appendLog(msg, level) {
         if (!msg) return;
         if (typeof msg !== "string") {
@@ -415,15 +443,7 @@
 
         // Auto-detect level if not explicitly provided
         if (!level || level === "info") {
-            if (/error|exception|fail|failed|fault/i.test(msg)) {
-                level = "error";
-            } else if (/warn|warning/i.test(msg)) {
-                level = "warning";
-            } else if (/complete|completed|passed|success|saved/i.test(msg)) {
-                level = "success";
-            } else {
-                level = "info";
-            }
+            level = classifyLogLevel(msg);
         }
 
         var body = document.getElementById("consoleBody");
@@ -482,14 +502,7 @@
             line = line.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, "").trim();
             if (!line) continue;
 
-            var level = "info";
-            if (/error|exception|fail|failed|fault/i.test(line)) {
-                level = "error";
-            } else if (/warn|warning/i.test(line)) {
-                level = "warning";
-            } else if (/complete|completed|passed|success|saved/i.test(line)) {
-                level = "success";
-            }
+            var level = classifyLogLevel(line);
 
             var entry = document.createElement("div");
             entry.className = "log-entry";

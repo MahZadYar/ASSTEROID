@@ -1,1001 +1,696 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ASSTEROID v8.0.0 — Adaptive Parameter Sampling</title>
-    <link rel="stylesheet" href="shared/css/assteroid_tokens.css">
-    <link rel="stylesheet" href="shared/css/assteroid_components.css">
-    <script src="shared/js/matlab_bridge.js"></script>
-    <style>
-        .app-container {
-            display: flex;
-            height: 100vh;
-            background: var(--bg-canvas);
-        }
-
-        /* Single-Column Control Panel (Stage 2 Tab) */
-        .control-panel {
-            width: 100%;
-            min-width: 0;
-            flex: 1;
-            background: transparent;
-            border-right: none;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            padding: 0;
-        }
-
-        .viz-panel {
-            display: none;
-        }
-
-        .controls-scroll {
-            flex: 1;
-            overflow-y: auto;
-            padding: 12px;
-        }
-
-        /* Category Accordions (A20/A30 Fills + B50/B60 Rims + C70/C80 Highlights) */
-        .category {
-            background: linear-gradient(180deg, rgba(8, 0, 80, 0.66) 0%, rgba(3, 0, 51, 0.88) 100%);
-            border-radius: var(--radius-lg);
-            margin-bottom: 10px;
-            overflow: hidden;
-            border: 1px solid var(--border);
-            box-shadow: 0 2px 10px rgba(0, 1, 23, 0.35);
-            transition: border-color var(--transition-fast);
-        }
-
-        .category:hover {
-            border-color: rgba(153, 78, 243, 0.62);
-        }
-
-        .category-header {
-            padding: 10px 14px;
-            background: linear-gradient(90deg, rgba(22, 0, 142, 0.72) 0%, rgba(8, 0, 80, 0.85) 100%);
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            user-select: none;
-            transition: background var(--transition-fast);
-        }
-
-        .category-header:hover {
-            background: linear-gradient(90deg, rgba(127, 0, 224, 0.28) 0%, rgba(22, 0, 142, 0.78) 100%);
-        }
-
-        .category-header h2 {
-            font-size: var(--font-size-base);
-            font-weight: 700;
-            color: var(--pal-c80);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin: 0;
-            padding: 0;
-            border: none;
-        }
-
-        .category-icon {
-            width: 20px;
-            height: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: linear-gradient(135deg, var(--pal-b50) 0%, var(--pal-b60) 100%);
-            color: var(--pal-white);
-            border-radius: var(--radius-sm);
-            font-size: 11px;
-        }
-
-        .category-toggle {
-            font-size: 12px;
-            color: var(--pal-c70);
-            transition: transform 0.25s;
-        }
-
-        .category.collapsed .category-toggle {
-            transform: rotate(-90deg);
-            color: var(--text-secondary);
-        }
-
-        .category.collapsed .category-content {
-            display: none;
-        }
-
-        .category-content {
-            padding: 12px 14px;
-            border-top: 1px solid var(--border-subtle);
-        }
-
-        /* Form Controls */
-        .form-group {
-            margin-bottom: 14px;
-        }
-
-        .form-group:last-child {
-            margin-bottom: 0;
-        }
-
-        .form-group label {
-            display: block;
-            font-size: 11px;
-            font-weight: 500;
-            color: var(--text-secondary);
-            margin-bottom: 3px;
-        }
-
-        .form-row {
-            display: flex;
-            gap: 10px;
-        }
-
-        .form-row .form-group {
-            flex: 1;
-        }
-
-        input[type="text"],
-        input[type="number"],
-        select {
-            width: 100%;
-            padding: 6px 8px;
-            background: var(--input-bg);
-            border: 1px solid var(--border);
-            border-radius: 4px;
-            color: var(--text-primary);
-            font-size: 12px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        input[type="text"]:focus,
-        input[type="number"]:focus,
-        select:focus {
-            outline: none;
-            border-color: var(--border-focus);
-            box-shadow: 0 0 0 2px var(--btn-primary-glow);
-        }
-
-        input[type="number"] {
-            -moz-appearance: textfield;
-        }
-
-        input[type="number"]::-webkit-inner-spin-button {
-            opacity: 1;
-        }
-
-        /* File Input Group */
-        .file-input-group {
-            display: flex;
-            gap: 8px;
-        }
-
-        .file-input-group input {
-            flex: 1;
-        }
-
-        .file-input-group button {
-            padding: 6px 10px;
-            white-space: nowrap;
-            background: var(--btn-secondary-bg);
-            border: 1px solid var(--btn-primary-border);
-            border-radius: var(--radius-sm);
-            color: var(--text-primary);
-            cursor: pointer;
-            font-size: 11px;
-            font-weight: 600;
-        }
-
-        .file-input-group button:hover {
-            background: var(--btn-primary-bg);
-            border-color: var(--pal-b70);
-            color: var(--pal-white);
-            box-shadow: 0 0 8px var(--btn-primary-glow);
-        }
-
-        /* Toggle Switch */
-        .toggle-group {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 8px 0;
-        }
-
-        .toggle-label {
-            font-size: 13px;
-            color: var(--text-primary);
-        }
-
-        .toggle-switch {
-            position: relative;
-            width: 44px;
-            height: 24px;
-        }
-
-        .toggle-switch input {
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-
-        .toggle-slider {
-            position: absolute;
-            cursor: pointer;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: var(--input-bg);
-            border-radius: 24px;
-            transition: 0.3s;
-        }
-
-        .toggle-slider:before {
-            position: absolute;
-            content: "";
-            height: 18px;
-            width: 18px;
-            left: 3px;
-            bottom: 3px;
-            background: white;
-            border-radius: 50%;
-            transition: 0.3s;
-        }
-
-        .toggle-switch input:checked + .toggle-slider {
-            background: var(--pal-c60);
-            box-shadow: 0 0 6px var(--accent-glow);
-        }
-
-        .toggle-switch input:checked + .toggle-slider:before {
-            transform: translateX(20px);
-        }
-
-        /* Range Slider */
-        .range-group {
-            margin-bottom: 14px;
-        }
-
-        .range-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 6px;
-        }
-
-        .range-header label {
-            margin-bottom: 0;
-        }
-
-        .range-value {
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--pal-c80);
-            background: var(--success-bg);
-            border: 1px solid var(--success-border);
-            padding: 2px 8px;
-            border-radius: var(--radius-sm);
-            font-variant-numeric: tabular-nums;
-        }
-
-        input[type="range"] {
-            width: 100%;
-            height: 6px;
-            background: var(--input-bg);
-            border: 1px solid var(--border-subtle);
-            border-radius: 3px;
-            outline: none;
-            -webkit-appearance: none;
-        }
-
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 15px;
-            height: 15px;
-            background: var(--pal-c70);
-            border: 2px solid var(--pal-a15);
-            border-radius: 50%;
-            cursor: pointer;
-            box-shadow: 0 0 6px var(--accent-glow);
-            transition: transform 0.15s;
-        }
-
-        input[type="range"]::-webkit-slider-thumb:hover {
-            transform: scale(1.18);
-            background: var(--pal-c80);
-        }
-
-        /* Metric Table */
-        .metric-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 12px;
-        }
-
-        .metric-table th {
-            text-align: left;
-            padding: 8px 6px;
-            background: rgba(22, 0, 142, 0.55);
-            font-weight: 600;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            font-size: 10px;
-        }
-
-        .metric-table td {
-            padding: 6px;
-            border-top: 1px solid var(--border);
-        }
-
-        .metric-table input,
-        .metric-table select {
-            padding: 6px 8px;
-            font-size: 12px;
-        }
-
-        .metric-row-actions {
-            display: flex;
-            gap: 4px;
-        }
-
-        .btn-icon {
-            width: 28px;
-            height: 28px;
-            padding: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 14px;
-        }
-
-        .btn-add-metric {
-            width: 100%;
-            margin-top: 8px;
-            padding: 8px;
-            font-size: 12px;
-        }
-
-        /* Buttons & Status */
-        input[type="number"], .stat-value, .status-badge {
-            font-variant-numeric: tabular-nums;
-        }
-
-        .btn-success {
-            background: linear-gradient(135deg, var(--pal-c50) 0%, var(--pal-c60) 100%);
-            color: var(--pal-white);
-            border: 1px solid var(--pal-c70);
-            border-radius: var(--radius-md);
-            padding: 8px 12px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all var(--transition-fast);
-        }
-
-        .btn-success:hover:not(:disabled) {
-            background: var(--pal-c70);
-            color: var(--pal-a10);
-            box-shadow: 0 0 10px var(--accent-glow);
-        }
-
-        /* Action Buttons */
-        .action-buttons {
-            padding: 12px;
-            background: rgba(2, 0, 32, 0.72);
-            border-top: 1px solid var(--border);
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .action-buttons .btn-row {
-            display: flex;
-            gap: 8px;
-        }
-
-        .action-buttons button {
-            flex: 1;
-            margin-top: 0;
-        }
-
-        /* Status Bar */
-        .status-bar {
-            padding: 10px 14px;
-            background: rgba(8, 0, 80, 0.72);
-            border-top: 1px solid var(--border);
-            font-size: 12px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .status-indicator {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--pal-c70);
-            box-shadow: 0 0 6px var(--accent-glow);
-        }
-
-        .status-indicator.warning {
-            background: var(--warning);
-            box-shadow: 0 0 6px var(--warning-border);
-        }
-
-        .status-indicator.error {
-            background: var(--error);
-            box-shadow: 0 0 6px var(--error-border);
-        }
-
-        .status-indicator.loading {
-            background: var(--pal-b60);
-            box-shadow: 0 0 6px var(--btn-primary-glow);
-            animation: pulse 1s infinite;
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-
-        /* Progress Bar */
-        .progress-container {
-            display: none;
-            padding: 10px 14px;
-            background: rgba(8, 0, 80, 0.72);
-            border-top: 1px solid var(--border);
-        }
-
-        .progress-container.active {
-            display: block;
-        }
-
-        .progress-label {
-            font-size: 12px;
-            margin-bottom: 6px;
-            display: flex;
-            justify-content: space-between;
-        }
-
-        .progress-bar {
-            height: 6px;
-            background: var(--input-bg);
-            border-radius: 3px;
-            overflow: hidden;
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, var(--pal-c60) 0%, var(--pal-c70) 65%, var(--pal-c80) 100%);
-            border-radius: 3px;
-            box-shadow: 0 0 8px var(--accent-glow);
-            transition: width 0.3s;
-        }
-
-        /* Right Panel - Visualization */
-        .viz-panel {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            background: var(--bg-primary);
-            overflow: hidden;
-        }
-
-        .viz-header {
-            padding: 12px 20px;
-            background: var(--bg-secondary);
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .viz-header h2 {
-            font-size: 14px;
-            font-weight: 600;
-        }
-
-        .viz-stats {
-            display: flex;
-            gap: 20px;
-        }
-
-        .stat-item {
-            text-align: center;
-        }
-
-        .stat-value {
-            font-size: 18px;
-            font-weight: 700;
-            color: var(--accent);
-        }
-
-        .stat-label {
-            font-size: 10px;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-        }
-
-        .viz-content {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            position: relative;
-        }
-
-        .viz-placeholder {
-            text-align: center;
-            color: var(--text-secondary);
-        }
-
-        .viz-placeholder-icon {
-            font-size: 64px;
-            margin-bottom: 16px;
-            opacity: 0.5;
-        }
-
-        .viz-placeholder h3 {
-            font-size: 16px;
-            margin-bottom: 8px;
-            color: var(--text-primary);
-        }
-
-        .viz-placeholder p {
-            font-size: 13px;
-        }
-
-        /* Color Picker */
-        .color-picker-group {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .color-picker-group input[type="color"] {
-            width: 40px;
-            height: 32px;
-            padding: 2px;
-            border: 1px solid var(--border);
-            border-radius: 4px;
-            background: var(--input-bg);
-            cursor: pointer;
-        }
-
-        .color-picker-group span {
-            font-size: 13px;
-        }
-
-        /* Disabled state */
-        .disabled {
-            opacity: 0.5;
-            pointer-events: none;
-        }
-
-        /* Tooltip */
-        [data-tooltip] {
-            position: relative;
-        }
-
-        [data-tooltip]:hover::after {
-            content: attr(data-tooltip);
-            position: absolute;
-            bottom: 100%;
-            left: 50%;
-            transform: translateX(-50%);
-            padding: 6px 10px;
-            background: var(--bg-primary);
-            border: 1px solid var(--border);
-            border-radius: 4px;
-            font-size: 11px;
-            white-space: nowrap;
-            z-index: 100;
-            margin-bottom: 4px;
-        }
-
-        /* Alert Banner (OKHSL D/C + Semantic Red) */
-        .alert-banner {
-            display: none;
-            padding: 10px 14px;
-            border-radius: var(--radius-md);
-            margin-bottom: 10px;
-            font-size: 12px;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .alert-banner.active {
-            display: flex;
-        }
-
-        .alert-banner.error {
-            background: var(--error-bg);
-            border: 1px solid var(--error-border);
-            color: var(--error-bright);
-        }
-
-        .alert-banner.success {
-            background: var(--success-bg);
-            border: 1px solid var(--success-border);
-            color: var(--pal-c80);
-        }
-
-        .alert-banner.warning {
-            background: var(--warning-bg);
-            border: 1px solid var(--warning-border);
-            color: var(--pal-d80);
-        }
-
-        .alert-close {
-            margin-left: auto;
-            cursor: pointer;
-            opacity: 0.7;
-        }
-
-        .alert-close:hover {
-            opacity: 1;
-        }
-
-        .nan-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            padding: 2px 6px;
-            border-radius: var(--radius-sm);
-            font-size: 10px;
-            font-weight: 700;
-            background: var(--warning-bg);
-            color: var(--pal-d80);
-            border: 1px solid var(--warning-border);
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASSTEROID v8.0.0 — Stage 2 Sampling</title>
+<meta name="description" content="Adaptive parameter sampling and failed-point recovery for COMSOL sweeps in the ASSTEROID inverse design suite.">
+<link rel="stylesheet" href="shared/css/assteroid_tokens.css">
+<link rel="stylesheet" href="shared/css/assteroid_components.css">
+<script src="shared/js/matlab_bridge.js"></script>
+<style>
+    body {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        overflow: hidden;
+    }
+
+    #dbStatusBanner {
+        display: none;
+        margin: 8px 12px 0 12px;
+    }
+
+    .toggle-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 3px 0;
+    }
+    .toggle-row label {
+        font-size: 12px;
+        color: var(--text-primary);
+        cursor: pointer;
+        margin: 0;
+    }
+    input[type="checkbox"],
+    input[type="radio"] {
+        accent-color: var(--pal-c70);
+        width: 15px;
+        height: 15px;
+        cursor: pointer;
+    }
+
+    input[type="number"],
+    .status-card-value,
+    .status-badge {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Segmented control (matches Stage 6 Visualize) */
+    .segmented {
+        display: flex;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+        background: var(--input-bg);
+    }
+    .segmented input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .segmented label {
+        flex: 1;
+        text-align: center;
+        padding: 6px 6px;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        background: rgba(8, 0, 80, 0.52);
+        transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+        border-right: 1px solid var(--border-subtle);
+        user-select: none;
+        margin: 0;
+    }
+    .segmented label:last-of-type { border-right: none; }
+    .segmented label:hover {
+        background: rgba(127, 0, 224, 0.22);
+        color: var(--text-primary);
+    }
+    .segmented input:checked + label {
+        background: linear-gradient(135deg, var(--pal-c50) 0%, var(--pal-c60) 100%);
+        color: var(--pal-white);
+        box-shadow: inset 0 0 10px var(--accent-glow);
+    }
+    .segmented input:focus-visible + label {
+        outline: 2px solid var(--pal-b60);
+        outline-offset: -2px;
+    }
+
+    /* Compact telemetry & requirement grids */
+    .status-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+    }
+    .status-grid.cols-3 {
+        grid-template-columns: repeat(3, 1fr);
+        margin-bottom: 10px;
+    }
+    .status-card {
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 6px 8px;
+        min-width: 0;
+    }
+    .status-card-title {
+        font-size: 9px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        margin-bottom: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .status-card-value {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--pal-c80);
+    }
+
+    .info-card {
+        background: var(--input-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 6px 8px;
+        margin-top: 6px;
+        font-size: 11px;
+        line-height: 1.45;
+        color: var(--text-secondary);
+        font-family: var(--font-mono);
+    }
+    .info-card p {
+        margin: 0;
+    }
+
+    .hint {
+        font-size: var(--font-size-xs);
+        color: var(--text-secondary);
+        margin-top: 4px;
+        line-height: 1.4;
+    }
+
+    .section-title .header-badge {
+        margin-left: auto;
+        padding: 1px 6px;
+        border-radius: var(--radius-full);
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: none;
+        letter-spacing: 0.2px;
+    }
+
+    /* Metric Table (aligned with Stage 1 table palette) */
+    .metric-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+        margin-top: 2px;
+    }
+    .metric-table th {
+        text-align: left;
+        padding: 5px 5px;
+        background: rgba(22, 0, 142, 0.55);
+        font-weight: 700;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        font-size: 10px;
+        letter-spacing: 0.3px;
+        border-bottom: 1px solid var(--border);
+    }
+    .metric-table td {
+        padding: 4px 3px;
+        border-bottom: 1px solid rgba(127, 0, 224, 0.20);
+        vertical-align: middle;
+    }
+    .metric-table input,
+    .metric-table select {
+        padding: 4px 6px;
+        font-size: 11px;
+    }
+    .metric-row-actions {
+        text-align: center;
+    }
+    .btn-icon {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        border-radius: var(--radius-sm);
+    }
+    .btn-add-metric {
+        width: 100%;
+        margin-top: 6px;
+        padding: 5px 10px;
+        font-size: 11px;
+    }
+
+    /* NaN Recovery Panel */
+    .nan-results-box {
+        display: none;
+        background: var(--input-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 8px;
+        margin-top: 8px;
+    }
+    .nan-table-wrap {
+        max-height: 150px;
+        overflow-y: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        margin-bottom: 8px;
+        background: var(--bg-primary);
+    }
+    .nan-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 10px;
+        font-family: var(--font-mono);
+    }
+    .nan-table thead {
+        position: sticky;
+        top: 0;
+        background: var(--pal-a20);
+        color: var(--pal-c80);
+    }
+    .nan-table th {
+        padding: 4px 5px;
+        text-align: left;
+        border-bottom: 1px solid var(--pal-c70);
+    }
+    .nan-table td {
+        padding: 3px 5px;
+        border-bottom: 1px solid rgba(127, 0, 224, 0.16);
+    }
+    .nan-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 6px;
+        border-radius: var(--radius-sm);
+        font-size: 10px;
+        font-weight: 700;
+        background: var(--warning-bg);
+        color: var(--pal-d80);
+        border: 1px solid var(--warning-border);
+    }
+
+    /* Color picker */
+    .color-picker-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--input-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 3px 6px;
+    }
+    .color-picker-group input[type="color"] {
+        width: 26px;
+        height: 22px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+    }
+    .color-picker-group span {
+        font-size: 11px;
+        color: var(--text-secondary);
+        font-family: var(--font-mono);
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+        display: none;
+        padding: 7px 10px;
+        border-radius: var(--radius-md);
+        margin-bottom: 10px;
+        font-size: 11px;
+        line-height: 1.4;
+        align-items: center;
+        gap: 8px;
+    }
+    .alert-banner.active { display: flex; }
+    .alert-banner.error {
+        background: var(--error-bg);
+        border: 1px solid var(--error-border);
+        color: var(--error-bright);
+    }
+    .alert-banner.success {
+        background: var(--success-bg);
+        border: 1px solid var(--success-border);
+        color: var(--pal-c80);
+    }
+    .alert-banner.warning {
+        background: var(--warning-bg);
+        border: 1px solid var(--warning-border);
+        color: var(--pal-d80);
+    }
+    .alert-banner.info {
+        background: var(--info-bg);
+        border: 1px solid var(--info-border);
+        color: var(--pal-a80);
+    }
+    .alert-close {
+        margin-left: auto;
+        cursor: pointer;
+        opacity: 0.75;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+    .alert-close:hover { opacity: 1; }
+
+    .disabled {
+        opacity: 0.45;
+        pointer-events: none;
+    }
+
+    .btn-row {
+        display: flex;
+        gap: 6px;
+        margin-top: 4px;
+    }
+    .btn-row:first-child { margin-top: 0; }
+    .btn-row .btn-primary,
+    .btn-row .btn-teal {
+        flex: 2;
+        width: auto;
+        margin-top: 0;
+        padding: 7px 10px;
+        font-size: 12px;
+    }
+    .btn-row .btn-secondary {
+        flex: 1;
+        padding: 6px 8px;
+        font-size: 11px;
+    }
+
+    /* Sticky Footer (matches Stage 6 Visualize) */
+    .bottom-panel {
+        background: rgba(8, 0, 80, 0.78);
+        border-top: 1px solid var(--border);
+        padding: 8px 12px;
+        flex-shrink: 0;
+    }
+    .status-strip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 7px;
+        font-size: 11px;
+        color: var(--text-secondary);
+        min-height: 16px;
+    }
+    .status-indicator {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--pal-c70);
+        box-shadow: 0 0 6px var(--accent-glow);
+        flex-shrink: 0;
+    }
+    .status-indicator.warning {
+        background: var(--warning);
+        box-shadow: 0 0 6px var(--warning-border);
+    }
+    .status-indicator.error {
+        background: var(--error);
+        box-shadow: 0 0 6px var(--error-border);
+    }
+    .status-indicator.loading {
+        background: var(--pal-b60);
+        box-shadow: 0 0 6px var(--btn-primary-glow);
+        animation: pulseStatus 1s infinite;
+    }
+    @keyframes pulseStatus {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.4; }
+    }
+    .progress-wrap {
+        display: none;
+        margin-top: 6px;
+    }
+    .progress-wrap.active {
+        display: block;
+    }
+    .progress-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 10px;
+        color: var(--text-secondary);
+        margin-bottom: 3px;
+        font-variant-numeric: tabular-nums;
+    }
+</style>
 </head>
 <body>
-    <div class="app-container">
-        <!-- Left Panel: Controls -->
-        <div class="control-panel">
-            <header class="stage-header">
-                <div class="stage-title-group">
-                    <h1>🎯 Stage 2 — Adaptive Parameter Sampling</h1>
-                    <span class="v8-version-pill">v8.0.0</span>
+    <header class="stage-header">
+        <div class="stage-title-group">
+            <h1>🎯 Stage 2 — Sampling</h1>
+            <span class="v8-version-pill">v8.0.0</span>
+        </div>
+        <div class="stage-actions">
+            <button class="btn-header" onclick="sendEvent('RefreshDbState',{})" title="Refresh DB state">&#8635; Refresh</button>
+            <button class="btn-header highlight" onclick="sendEvent('SaveDatabaseRequest',{})" title="Save database">&#128190; Save DB</button>
+        </div>
+    </header>
+    <div id="dbStatusBanner"></div>
+
+    <main class="main-container">
+        <div class="steps-container">
+            <!-- Live Telemetry Strip -->
+            <div class="status-grid cols-3" aria-label="Sampling telemetry">
+                <div class="status-card">
+                    <div class="status-card-title">Original</div>
+                    <div class="status-card-value" id="statOriginal">0</div>
                 </div>
-                <div class="stage-actions">
-                    <button class="btn-header" onclick="htmlComponent.sendEventToMATLAB('RefreshDbState',{})">&#8635; Refresh</button>
-                    <button class="btn-header highlight" onclick="htmlComponent.sendEventToMATLAB('SaveDatabaseRequest',{})">&#128190; Save DB</button>
+                <div class="status-card">
+                    <div class="status-card-title">Generated</div>
+                    <div class="status-card-value" id="statPoints">0</div>
                 </div>
-            </header>
-            <div id="dbStatusBanner" style="display:none;margin:8px 12px 0 12px;"></div>
-
-            <div class="controls-scroll">
-                <!-- Alert Banner -->
-                <div id="alertBanner" class="alert-banner">
-                    <span id="alertIcon">⚠</span>
-                    <span id="alertMessage"></span>
-                    <span class="alert-close" onclick="hideAlert()">✕</span>
+                <div class="status-card">
+                    <div class="status-card-title">Acceptance</div>
+                    <div class="status-card-value" id="statAcceptance">0%</div>
                 </div>
+            </div>
 
-                <!-- 1. Data Requirements -->
-                <div class="category" id="catDataSource">
-                    <div class="category-header" onclick="toggleCategory('catDataSource')">
-                        <h2><span class="category-icon">📁</span> Data Requirements</h2>
-                        <span class="category-toggle">▼</span>
-                    </div>
-                    <div class="category-content">
-                        <div class="toggle-group">
-                            <span class="toggle-label">Inference Mode</span>
-                            <div style="display:flex; gap:12px; padding:4px 0;">
-                                <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
-                                    <input type="radio" name="dataSourceGroup" value="interpolation" checked onchange="toggleDataSourceMode()">
-                                    Raw Data (Makima)
-                                </label>
-                                <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
-                                    <input type="radio" name="dataSourceGroup" value="model" onchange="toggleDataSourceMode()">
-                                    DNN Model
-                                </label>
-                            </div>
-                        </div>
-                        <table style="width:100%;font-size:11px;border-collapse:collapse;margin-top:4px;">
-                            <tr id="reqSampSimRow">
-                                <td style="padding:3px 6px;color:var(--text-muted, #aaa);">Simulation Data (db.Sim)</td>
-                                <td style="padding:3px 6px;text-align:right;"><span id="reqSampSimStatus" class="req-badge req-missing">✗ Not loaded</span></td>
-                            </tr>
-                            <tr id="reqSampModelRow" style="display:none;">
-                                <td style="padding:3px 6px;color:var(--text-muted, #aaa);">Model (db.Model.Net)</td>
-                                <td style="padding:3px 6px;text-align:right;"><span id="reqSampModelStatus" class="req-badge req-missing">✗ Not loaded</span></td>
-                            </tr>
-                            <tr id="reqSampRIRow" style="display:none;">
-                                <td style="padding:3px 6px;color:var(--text-muted, #aaa);">Refractive Index (db.RI)</td>
-                                <td style="padding:3px 6px;text-align:right;"><span id="reqSampRIStatus" class="req-badge req-missing">✗ Not loaded</span></td>
-                            </tr>
-                        </table>
-                        <div style="font-size:10px;color:var(--text-muted, #888);margin-top:4px;padding:0 6px;">Load data in the Database tab.</div>
-                        <button class="btn-primary" style="width:100%; margin-top:8px;" onclick="loadData()">
-                            Load Data from DB
-                        </button>
-                    </div>
-                </div>
+            <!-- Alert Banner -->
+            <div id="alertBanner" class="alert-banner" role="status">
+                <span id="alertIcon">⚠</span>
+                <span id="alertMessage"></span>
+                <span class="alert-close" onclick="hideAlert()">✕</span>
+            </div>
 
-                <!-- 1b. NaN / Failed Points Generator -->
-                <div class="category" id="catNanPoints">
-                    <div class="category-header" onclick="toggleCategory('catNanPoints')">
-                        <h2><span class="category-icon" style="background:var(--pal-d70);color:var(--pal-a10);">⚠️</span> NaN Point Recovery (COMSOL)</h2>
-                        <span class="category-toggle">▼</span>
-                    </div>
-                    <div class="category-content">
-                        <div style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;">
-                            Scan dataset for NaN metrics, list unique geometry inputs, and generate a COMSOL parameter sweep file to re-run simulations.
-                        </div>
-                        
-                        <div style="display:flex;gap:6px;margin-bottom:8px;">
-                            <button class="btn-primary" style="flex:1;" onclick="findNanPoints()" id="btnFindNan">
-                                🔍 Scan for NaN Metrics
-                            </button>
-                            <button class="btn-secondary" style="flex:1;" onclick="toggleHighlightNan()" id="btnHighlightNan" disabled>
-                                👁 Show on Plot
-                            </button>
-                        </div>
-
-                        <!-- Scan Results Container (hidden initially) -->
-                        <div id="nanResultsContainer" style="display:none;background:var(--input-bg);border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:8px;">
-                            <div style="font-size:11px;font-weight:600;color:var(--accent);margin-bottom:4px;" id="nanSummaryTitle">
-                                NaN Points Found
-                            </div>
-                            
-                            <!-- Badges for metrics with NaNs -->
-                            <div id="nanMetricsBadges" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;"></div>
-
-                            <!-- Unique points table -->
-                            <div style="max-height:160px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;margin-bottom:8px;background:var(--bg-primary);">
-                                <table style="width:100%;border-collapse:collapse;font-size:10px;font-family:'Cascadia Code',Consolas,monospace;" id="nanPointsTable">
-                                    <thead style="position:sticky;top:0;background:var(--bg-tertiary);color:var(--accent);">
-                                        <tr id="nanTableHeaderRow">
-                                            <th style="padding:3px 5px;text-align:left;">#</th>
-                                            <th style="padding:3px 5px;text-align:left;">Inputs</th>
-                                            <th style="padding:3px 5px;text-align:left;">Failed Metrics</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="nanTableBody"></tbody>
-                                </table>
-                            </div>
-
-                            <!-- Export controls -->
-                            <div class="form-group" style="margin-bottom:6px;">
-                                <label style="font-size:10px;">Export Filename</label>
-                                <input type="text" id="nanOutputFile" value="comsol_failed_nan_points.txt" style="font-size:11px;padding:4px 6px;">
-                            </div>
-
-                            <div class="form-row" style="margin-bottom:8px;">
-                                <div class="form-group" style="margin-bottom:0;">
-                                    <label style="font-size:10px;">Format</label>
-                                    <select id="nanExportFormat" style="font-size:11px;padding:4px 6px;">
-                                        <option value="param">Parametric Sweep (param "v1 v2..." [unit])</option>
-                                        <option value="table">Table Sweep (% param1\tparam2)</option>
-                                    </select>
-                                </div>
-                                <div class="form-group" style="margin-bottom:0;max-width:70px;">
-                                    <label style="font-size:10px;">Precision</label>
-                                    <input type="number" id="nanPrecision" value="6" min="1" max="15" style="font-size:11px;padding:4px 6px;">
-                                </div>
-                            </div>
-
-                            <div style="display:flex;gap:6px;">
-                                <button class="btn-success" style="flex:2;padding:6px 8px;font-size:11px;" onclick="exportNanPoints()" id="btnExportNan" disabled>
-                                    💾 Export to COMSOL
-                                </button>
-                                <button class="btn-secondary" style="flex:1;padding:6px 8px;font-size:11px;" onclick="copyNanPoints()" id="btnCopyNan" disabled>
-                                    📋 Copy
-                                </button>
-                            </div>
+            <!-- 1. Data Requirements -->
+            <section class="section" id="catDataSource">
+                <h2 class="section-title open" onclick="toggleSection(this)">Data Requirements</h2>
+                <div>
+                    <div class="field">
+                        <label>Inference Mode</label>
+                        <div class="segmented" role="radiogroup" aria-label="Inference mode">
+                            <input type="radio" id="srcInterpMode" name="dataSourceGroup" value="interpolation" checked onchange="toggleDataSourceMode()">
+                            <label for="srcInterpMode">Raw Data (Makima)</label>
+                            <input type="radio" id="srcModelMode" name="dataSourceGroup" value="model" onchange="toggleDataSourceMode()">
+                            <label for="srcModelMode">DNN Model</label>
                         </div>
                     </div>
-                </div>
 
-                <!-- 2. Sampling Parameters -->
-                <div class="category" id="catSampling">
-                    <div class="category-header" onclick="toggleCategory('catSampling')">
-                        <h2><span class="category-icon">🎯</span> Sampling Parameters</h2>
-                        <span class="category-toggle">▼</span>
+                    <div class="status-grid">
+                        <div class="status-card" id="reqSampSimRow">
+                            <div class="status-card-title">Simulation (db.Sim)</div>
+                            <span id="reqSampSimStatus" class="req-badge req-missing">&#10007; Not loaded</span>
+                        </div>
+                        <div class="status-card" id="reqSampModelRow" style="display:none;">
+                            <div class="status-card-title">Model (db.Model)</div>
+                            <span id="reqSampModelStatus" class="req-badge req-missing">&#10007; Not loaded</span>
+                        </div>
+                        <div class="status-card" id="reqSampRIRow" style="display:none;">
+                            <div class="status-card-title">Refractive Index</div>
+                            <span id="reqSampRIStatus" class="req-badge req-missing">&#10007; Not loaded</span>
+                        </div>
                     </div>
-                    <div class="category-content">
-                        <div class="form-group">
-                            <label>Number of Points</label>
+
+                    <p class="hint">Manage database branches in Stage 0 — Database.</p>
+                    <button class="btn-primary" onclick="loadData()">Load Data from DB</button>
+                </div>
+            </section>
+
+            <!-- 2. Sampling Parameters -->
+            <section class="section" id="catSampling">
+                <h2 class="section-title open" onclick="toggleSection(this)">Sampling Parameters</h2>
+                <div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="numPoints">Number of Points</label>
                             <input type="number" id="numPoints" min="1" max="5000" step="10" value="100">
                         </div>
-
-                        <div class="form-group">
-                            <label>Max Attempts</label>
+                        <div class="field">
+                            <label for="maxAttempts">Max Attempts</label>
                             <input type="number" id="maxAttempts" min="100" max="10000000" step="1000" value="1000000">
                         </div>
-
-                        <div class="form-group">
-                            <label>Minimum Separation</label>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="minSeparation">Min Separation</label>
                             <input type="number" id="minSeparation" min="0" max="50" step="0.1" value="5">
                         </div>
-
-                        <div class="form-group">
-                            <label>R/P Threshold</label>
+                        <div class="field">
+                            <label for="rtpThreshold">r/P Threshold</label>
                             <input type="number" id="rtpThreshold" min="0" max="1" step="0.01" value="0.49">
                         </div>
+                    </div>
+                    <div class="field">
+                        <label for="densityThreshold">Density Threshold</label>
+                        <input type="number" id="densityThreshold" min="0" max="1" step="0.01" value="0">
+                    </div>
+                    <div class="toggle-row">
+                        <input type="checkbox" id="uniformSampling" onchange="toggleUniformMode()">
+                        <label for="uniformSampling">Uniform Sampling (ignore metrics)</label>
+                    </div>
+                    <div class="toggle-row">
+                        <input type="checkbox" id="enforceOriginalSpacing" checked>
+                        <label for="enforceOriginalSpacing">Enforce Original Spacing</label>
+                    </div>
+                </div>
+            </section>
 
-                        <div class="form-group">
-                            <label>Density Threshold</label>
-                            <input type="number" id="densityThreshold" min="0" max="1" step="0.01" value="0">
+            <!-- 3. Parameter Ranges -->
+            <section class="section" id="catRanges">
+                <h2 class="section-title open" onclick="toggleSection(this)">Parameter Ranges</h2>
+                <div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="xAxisParam">X Axis</label>
+                            <select id="xAxisParam" onchange="onAxisChange()">
+                                <option value="">-- Load data first --</option>
+                            </select>
                         </div>
-
-                        <div class="toggle-group">
-                            <span class="toggle-label">Uniform Sampling (ignore metrics)</span>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="uniformSampling" onchange="toggleUniformMode()">
-                                <span class="toggle-slider"></span>
-                            </label>
+                        <div class="field">
+                            <label for="yAxisParam">Y Axis</label>
+                            <select id="yAxisParam" onchange="onAxisChange()">
+                                <option value="">-- Load data first --</option>
+                            </select>
                         </div>
-
-                        <div class="toggle-group">
-                            <span class="toggle-label">Enforce Original Spacing</span>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="enforceOriginalSpacing" checked>
-                                <span class="toggle-slider"></span>
-                            </label>
+                    </div>
+                    <div class="toggle-row">
+                        <input type="checkbox" id="autoDetectRanges" checked onchange="toggleAutoRanges()">
+                        <label for="autoDetectRanges">Auto-detect ranges from data</label>
+                    </div>
+                    <div id="manualRangesGroup" class="disabled">
+                        <div id="dynamicParamRanges"></div>
+                    </div>
+                    <div id="detectedRangesInfo" class="info-card">
+                        <div id="detectedRangesContent">
+                            <p>No data loaded yet.</p>
                         </div>
                     </div>
                 </div>
+            </section>
 
-                <!-- 3. Parameter Ranges (Dynamic from Schema) -->
-                <div class="category" id="catRanges">
-                    <div class="category-header" onclick="toggleCategory('catRanges')">
-                        <h2><span class="category-icon">📐</span> Parameter Ranges</h2>
-                        <span class="category-toggle">▼</span>
-                    </div>
-                    <div class="category-content">
-                        <div style="margin-bottom:10px;">
-                            <div class="form-row" style="gap:8px;margin-bottom:8px;">
-                                <div class="form-group" style="flex:1;">
-                                    <label>X Axis</label>
-                                    <select id="xAxisParam" onchange="onAxisChange()">
-                                        <option value="">-- Load data first --</option>
+            <!-- 4. Metric Configuration -->
+            <section class="section" id="catMetrics">
+                <h2 class="section-title open" onclick="toggleSection(this)">Metric Configuration</h2>
+                <div id="metricContent">
+                    <table class="metric-table">
+                        <thead>
+                            <tr>
+                                <th style="width:48%">Metric</th>
+                                <th style="width:20%">Weight</th>
+                                <th style="width:20%">Alpha</th>
+                                <th style="width:12%"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="metricTableBody">
+                            <tr data-metric-id="0">
+                                <td>
+                                    <select class="metric-name">
+                                        <option value="">-- Select metric --</option>
                                     </select>
-                                </div>
-                                <div class="form-group" style="flex:1;">
-                                    <label>Y Axis</label>
-                                    <select id="yAxisParam" onchange="onAxisChange()">
-                                        <option value="">-- Load data first --</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
+                                </td>
+                                <td><input type="number" class="metric-weight" value="1" step="0.1" min="0"></td>
+                                <td><input type="number" class="metric-alpha" value="1" step="0.1"></td>
+                                <td class="metric-row-actions">
+                                    <button type="button" class="btn-danger btn-icon" onclick="removeMetricRow(this)" title="Remove metric">✕</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <button type="button" class="btn-secondary btn-add-metric" onclick="addMetricRow()">+ Add Metric</button>
 
-                        <div class="toggle-group">
-                            <span class="toggle-label">Auto-detect from Data</span>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="autoDetectRanges" checked onchange="toggleAutoRanges()">
-                                <span class="toggle-slider"></span>
-                            </label>
+                    <div class="field-row" style="margin-top:8px;">
+                        <div class="field" style="margin-bottom:0;">
+                            <label for="overallExponent">Overall Exponent</label>
+                            <input type="number" id="overallExponent" value="1" step="0.1">
                         </div>
-
-                        <div id="manualRangesGroup" class="disabled">
-                            <div id="dynamicParamRanges">
-                                <!-- Will be populated dynamically by handleDataLoaded -->
-                            </div>
-                        </div>
-
-                        <div id="detectedRangesInfo" style="margin-top:10px; font-size:12px; color:var(--text-secondary);">
-                            <div id="detectedRangesContent">
-                                <p>No data loaded yet.</p>
-                            </div>
+                        <div class="field" style="margin-bottom:0;">
+                            <label for="blurSigma">Blur Sigma</label>
+                            <input type="number" id="blurSigma" value="0" step="0.1" min="0">
                         </div>
                     </div>
                 </div>
+            </section>
 
-                <!-- 4. Metric Configuration -->
-                <div class="category" id="catMetrics">
-                    <div class="category-header" onclick="toggleCategory('catMetrics')">
-                        <h2><span class="category-icon">📊</span> Metric Configuration</h2>
-                        <span class="category-toggle">▼</span>
+            <!-- 5. NaN Point Recovery (COMSOL) -->
+            <section class="section" id="catNanPoints">
+                <h2 class="section-title" onclick="toggleSection(this)">
+                    <span>NaN Point Recovery (COMSOL)</span>
+                    <span id="nanHeaderBadge" class="header-badge badge-gold" style="display:none;"></span>
+                </h2>
+                <div style="display:none;">
+                    <p class="hint" style="margin-top:0;margin-bottom:6px;">Scan the dataset for NaN metrics, inspect unique geometries, and export a COMSOL re-simulation sweep.</p>
+                    <div class="btn-row">
+                        <button type="button" class="btn-secondary" style="flex:1.4;" onclick="findNanPoints()" id="btnFindNan">🔍 Scan NaN Metrics</button>
+                        <button type="button" class="btn-secondary" style="flex:1;" onclick="toggleHighlightNan()" id="btnHighlightNan" disabled>👁 Show on Plot</button>
                     </div>
-                    <div class="category-content" id="metricContent">
-                        <table class="metric-table">
-                            <thead>
-                                <tr>
-                                    <th style="width:40%">Metric</th>
-                                    <th style="width:22%">Weight</th>
-                                    <th style="width:22%">Alpha</th>
-                                    <th style="width:16%"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="metricTableBody">
-                                <tr data-metric-id="0">
-                                    <td>
-                                        <select class="metric-name">
-                                            <option value="">-- Select metric --</option>
-                                        </select>
-                                    </td>
-                                    <td><input type="number" class="metric-weight" value="1" step="0.1" min="0"></td>
-                                    <td><input type="number" class="metric-alpha" value="1" step="0.1"></td>
-                                    <td class="metric-row-actions">
-                                        <button class="btn-danger btn-icon" onclick="removeMetricRow(this)">✕</button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <button class="btn-secondary btn-add-metric" onclick="addMetricRow()">+ Add Metric</button>
 
-                        <div class="form-row" style="margin-top:14px;">
-                            <div class="form-group">
-                                <label>Overall Exponent</label>
-                                <input type="number" id="overallExponent" value="1" step="0.1">
-                            </div>
-                            <div class="form-group">
-                                <label>Blur Sigma</label>
-                                <input type="number" id="blurSigma" value="0" step="0.1" min="0">
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                    <div id="nanResultsContainer" class="nan-results-box">
+                        <div style="font-size:11px;font-weight:700;color:var(--pal-c80);margin-bottom:4px;" id="nanSummaryTitle">NaN Points Found</div>
+                        <div id="nanMetricsBadges" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;"></div>
 
-                <!-- 5. Output Settings -->
-                <div class="category" id="catOutput">
-                    <div class="category-header" onclick="toggleCategory('catOutput')">
-                        <h2><span class="category-icon">💾</span> Output Settings</h2>
-                        <span class="category-toggle">▼</span>
-                    </div>
-                    <div class="category-content">
-                        <div class="form-group">
-                            <label>Output Filename</label>
-                            <input type="text" id="outputFile" value="adaptive_sweep_points.txt">
+                        <div class="nan-table-wrap">
+                            <table class="nan-table" id="nanPointsTable">
+                                <thead>
+                                    <tr id="nanTableHeaderRow">
+                                        <th>#</th>
+                                        <th>Inputs</th>
+                                        <th>Failed Metrics</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="nanTableBody"></tbody>
+                            </table>
                         </div>
 
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label>Param 1 Name</label>
-                                <input type="text" id="paramName1" value="period">
+                        <div class="field">
+                            <label for="nanOutputFile">Export Filename</label>
+                            <input type="text" id="nanOutputFile" value="comsol_failed_nan_points.txt">
+                        </div>
+
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="nanExportFormat">Format</label>
+                                <select id="nanExportFormat">
+                                    <option value="param">Parametric Sweep (param "v1 v2..." [unit])</option>
+                                    <option value="table">Table Sweep (% param1\tparam2)</option>
+                                </select>
                             </div>
-                            <div class="form-group">
-                                <label>Unit</label>
-                                <input type="text" id="paramUnit1" value="[nm]">
+                            <div class="field" style="flex:0 0 74px;">
+                                <label for="nanPrecision">Precision</label>
+                                <input type="number" id="nanPrecision" value="6" min="1" max="15">
                             </div>
                         </div>
 
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label>Param 2 Name</label>
-                                <input type="text" id="paramName2" value="particle_r">
-                            </div>
-                            <div class="form-group">
-                                <label>Unit</label>
-                                <input type="text" id="paramUnit2" value="[nm]">
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Precision (decimal places)</label>
-                            <input type="number" id="precision" value="6" min="1" max="15" step="1">
-                        </div>
-
-                        <div class="toggle-group">
-                            <span class="toggle-label">Include Original Points</span>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="includeOriginal">
-                                <span class="toggle-slider"></span>
-                            </label>
+                        <div class="btn-row">
+                            <button type="button" class="btn-teal" onclick="exportNanPoints()" id="btnExportNan" disabled>💾 Export COMSOL</button>
+                            <button type="button" class="btn-secondary" onclick="copyNanPoints()" id="btnCopyNan" disabled>📋 Copy</button>
                         </div>
                     </div>
                 </div>
+            </section>
 
-                <!-- 6. Visualization Settings -->
-                <div class="category" id="catVisualization">
-                    <div class="category-header" onclick="toggleCategory('catVisualization')">
-                        <h2><span class="category-icon">🎨</span> Visualization</h2>
-                        <span class="category-toggle">▼</span>
+            <!-- 6. Output Settings -->
+            <section class="section" id="catOutput">
+                <h2 class="section-title" onclick="toggleSection(this)">Output Settings</h2>
+                <div style="display:none;">
+                    <div class="field">
+                        <label for="outputFile">Output Filename</label>
+                        <input type="text" id="outputFile" value="adaptive_sweep_points.txt">
                     </div>
-                    <div class="category-content">
-                        <div class="form-group">
-                            <label>Colormap</label>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="paramName1">Param 1 Name</label>
+                            <input type="text" id="paramName1" value="period">
+                        </div>
+                        <div class="field" style="flex:0 0 84px;">
+                            <label for="paramUnit1">Unit</label>
+                            <input type="text" id="paramUnit1" value="[nm]">
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="paramName2">Param 2 Name</label>
+                            <input type="text" id="paramName2" value="particle_r">
+                        </div>
+                        <div class="field" style="flex:0 0 84px;">
+                            <label for="paramUnit2">Unit</label>
+                            <input type="text" id="paramUnit2" value="[nm]">
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="precision">Precision (decimal places)</label>
+                        <input type="number" id="precision" value="6" min="1" max="15" step="1">
+                    </div>
+                    <div class="toggle-row">
+                        <input type="checkbox" id="includeOriginal">
+                        <label for="includeOriginal">Include Original Points</label>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7. Visualization -->
+            <section class="section" id="catVisualization">
+                <h2 class="section-title" onclick="toggleSection(this)">Visualization</h2>
+                <div style="display:none;">
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="colormap">Colormap</label>
                             <select id="colormap">
                                 <option value="custom" selected>ASSTEROID OKHSL (Default)</option>
                                 <option value="hot">Hot</option>
@@ -1003,115 +698,76 @@
                                 <option value="gray">Grayscale</option>
                             </select>
                         </div>
-
-                        <div class="form-group">
-                            <label>Grid Resolution</label>
+                        <div class="field" style="flex:0 0 110px;">
+                            <label for="gridResolution">Grid Res.</label>
                             <input type="number" id="gridResolution" value="500" min="50" max="2000" step="50">
                         </div>
-
-                        <div class="toggle-group">
-                            <span class="toggle-label">Show Original Points</span>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="showOriginal" checked>
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-
-                        <div class="toggle-group">
-                            <span class="toggle-label">Show Generated Points</span>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="showGenerated" checked>
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label>Original Color</label>
-                                <div class="color-picker-group">
-                                    <input type="color" id="originalColor" value="#ebb34f">
-                                    <span>Gold</span>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label>Generated Color</label>
-                                <div class="color-picker-group">
-                                    <input type="color" id="generatedColor" value="#48b2ac">
-                                    <span>Teal</span>
-                                </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="originalColor">Original Color</label>
+                            <div class="color-picker-group">
+                                <input type="color" id="originalColor" value="#ebb34f">
+                                <span>Gold D80</span>
                             </div>
                         </div>
-
-                        <div class="form-group">
-                            <label>Point Size</label>
-                            <input type="number" id="pointSize" value="10" min="1" max="50" step="1">
+                        <div class="field">
+                            <label for="generatedColor">Generated Color</label>
+                            <div class="color-picker-group">
+                                <input type="color" id="generatedColor" value="#48b2ac">
+                                <span>Teal C70</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="pointSize">Point Size</label>
+                        <input type="number" id="pointSize" value="10" min="1" max="50" step="1">
+                    </div>
+                    <div class="field-row">
+                        <div class="toggle-row" style="flex:1;">
+                            <input type="checkbox" id="showOriginal" checked>
+                            <label for="showOriginal">Show Original</label>
+                        </div>
+                        <div class="toggle-row" style="flex:1;">
+                            <input type="checkbox" id="showGenerated" checked>
+                            <label for="showGenerated">Show Generated</label>
                         </div>
                     </div>
                 </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Sticky Action Footer -->
+    <footer class="bottom-panel">
+        <div class="btn-row">
+            <button type="button" class="btn-primary" onclick="runSampling()" id="btnRun">▶ Run Sampling</button>
+            <button type="button" class="btn-secondary" onclick="previewDensity()" id="btnPreview">👁 Preview</button>
+        </div>
+        <div class="btn-row">
+            <button type="button" class="btn-teal" onclick="exportResults()" id="btnExport" disabled>💾 Export to COMSOL</button>
+            <button type="button" class="btn-secondary" onclick="resetAll()">🔄 Reset</button>
+        </div>
+        <div id="progressContainer" class="progress-wrap">
+            <div class="progress-label">
+                <span id="progressText">Working...</span>
+                <span id="progressPercent">0%</span>
             </div>
-
-
-
-            <!-- Action Buttons -->
-            <div class="action-buttons">
-                <div class="btn-row">
-                    <button class="btn-primary" onclick="runSampling()" id="btnRun">
-                        ▶ Run Sampling
-                    </button>
-                    <button class="btn-secondary" onclick="previewDensity()" id="btnPreview">
-                        👁 Preview Density
-                    </button>
-                </div>
-                <div class="btn-row">
-                    <button class="btn-success" onclick="exportResults()" id="btnExport" disabled>
-                        💾 Export to COMSOL
-                    </button>
-                    <button class="btn-secondary" onclick="resetAll()">
-                        🔄 Reset
-                    </button>
-                </div>
-            </div>
-
-            <!-- Status Bar -->
-            <div class="status-bar">
-                <span class="status-indicator" id="statusIndicator"></span>
-                <span id="statusText">Ready</span>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="progressFill"></div>
             </div>
         </div>
-
-        <!-- Right Panel: Visualization -->
-        <div class="viz-panel">
-            <div class="viz-header">
-                <h2>Sampling Density & Generated Points</h2>
-                <div class="viz-stats">
-                    <div class="stat-item">
-                        <div class="stat-value" id="statPoints">0</div>
-                        <div class="stat-label">Generated</div>
-                    </div>
-                    <div class="stat-item">
-                        <div class="stat-value" id="statAcceptance">0%</div>
-                        <div class="stat-label">Acceptance</div>
-                    </div>
-                    <div class="stat-item">
-                        <div class="stat-value" id="statOriginal">0</div>
-                        <div class="stat-label">Original</div>
-                    </div>
-                </div>
-            </div>
-            <div class="viz-content" id="vizContent">
-                <div class="viz-placeholder">
-                    <div class="viz-placeholder-icon">📊</div>
-                    <h3>No Data Loaded</h3>
-                    <p>Load data and run sampling to visualize results</p>
-                </div>
-            </div>
+        <div class="status-strip">
+            <span class="status-indicator" id="statusIndicator"></span>
+            <span id="statusText">Ready</span>
         </div>
-    </div>
+    </footer>
 
     <script type="text/javascript">
-        // Global state
         let metricRowId = 1;
         let htmlComponent = null;
+        let currentNanResult = null;
+        let nanHighlightActive = false;
 
         function normalizeArray(val) {
             if (!val) return [];
@@ -1119,11 +775,25 @@
             return [val];
         }
 
-        // Initialize when loaded by MATLAB
+        function sendEvent(name, data) {
+            data = data || {};
+            if (htmlComponent && htmlComponent.sendEventToMATLAB) {
+                htmlComponent.sendEventToMATLAB(name, data);
+            } else if (window.htmlComponent && window.htmlComponent.sendEventToMATLAB) {
+                window.htmlComponent.sendEventToMATLAB(name, data);
+            } else if (window.AssteroidBridge && window.AssteroidBridge.send) {
+                window.AssteroidBridge.send(name, data);
+            }
+        }
+
         function setup(component) {
             htmlComponent = component;
+            window.htmlComponent = component;
 
-            // Listen for events from MATLAB
+            if (window.AssteroidBridge && window.AssteroidBridge.init) {
+                try { window.AssteroidBridge.init("Stage2_Sampling"); } catch (e) {}
+            }
+
             htmlComponent.addEventListener("DataLoaded", handleDataLoaded);
             htmlComponent.addEventListener("SamplingProgress", handleProgress);
             htmlComponent.addEventListener("SamplingComplete", handleSamplingComplete);
@@ -1145,47 +815,41 @@
             htmlComponent.addEventListener("ProcessStopAck", function(event) {
                 const msg = (typeof event.Data === "string") ? event.Data : ((event.Data && event.Data.message) ? event.Data.message : "Stopping process...");
                 showAlert(msg, "warning");
-                updateProgress(null, "Stopping...", null);
+                updateProgress(null, "Stopping...");
             });
             htmlComponent.addEventListener("ProcessStopped", function(event) {
                 const msg = (typeof event.Data === "string") ? event.Data : ((event.Data && event.Data.message) ? event.Data.message : "Process terminated by user.");
                 showAlert(msg, "info");
                 resetSamplingUI();
-                resetStopButtons();
             });
             htmlComponent.addEventListener("SamplingStopped", function(event) {
                 const msg = (typeof event.Data === "string") ? event.Data : "Sampling process terminated by user.";
                 showAlert(msg, "info");
                 resetSamplingUI();
-                resetStopButtons();
             });
 
-            console.log("Adaptive Sampling App initialized");
             try {
                 htmlComponent.sendEventToMATLAB("RefreshDbState", {});
             } catch (e) {
                 console.warn("Could not request initial DB state", e);
             }
         }
+        window.setup = setup;
 
-        function stopProcess() {
-            const stopBtns = document.querySelectorAll(".btn-stop");
-            stopBtns.forEach(btn => {
-                btn.innerHTML = "&#9632; Stopping...";
-                btn.disabled = true;
-            });
-            showAlert("Stop requested. Terminating process...", "warning");
-            if (htmlComponent) {
-                htmlComponent.sendEventToMATLAB("StopProcess", {});
+        function toggleSection(titleEl) {
+            if (!titleEl) return;
+            titleEl.classList.toggle("open");
+            const body = titleEl.nextElementSibling;
+            if (body) {
+                body.style.display = titleEl.classList.contains("open") ? "block" : "none";
             }
         }
 
-        function resetStopButtons() {
-            const stopBtns = document.querySelectorAll(".btn-stop");
-            stopBtns.forEach(btn => {
-                btn.innerHTML = "&#9632; Stop";
-                btn.disabled = false;
-            });
+        function toggleCategory(catId) {
+            const sec = document.getElementById(catId);
+            if (!sec) return;
+            const title = sec.querySelector(".section-title");
+            if (title) toggleSection(title);
         }
 
         function resetSamplingUI() {
@@ -1195,32 +859,16 @@
                 btnRun.disabled = false;
                 btnRun.innerHTML = "▶ Run Sampling";
             }
-            if (btnPreview) {
-                btnPreview.disabled = false;
-            }
-            updateProgress(0, "Process terminated", null);
+            if (btnPreview) btnPreview.disabled = false;
+            showProgress(false);
+            setStatus("ready", "Process terminated");
         }
 
-        // Category toggle
-        function toggleCategory(catId) {
-            const cat = document.getElementById(catId);
-            cat.classList.toggle("collapsed");
-        }
-
-        // Toggle prediction mode
         function toggleDataSourceMode() {
-            const radios = document.querySelectorAll('input[name="dataSourceGroup"]');
-            let source = "interpolation";
-            for (let r of radios) {
-                if (r.checked) {
-                    source = r.value;
-                    break;
-                }
-            }
-
-            var simRow = document.getElementById("reqSampSimRow");
-            var modelRow = document.getElementById("reqSampModelRow");
-            var riRow = document.getElementById("reqSampRIRow");
+            const source = getDataSource();
+            const simRow = document.getElementById("reqSampSimRow");
+            const modelRow = document.getElementById("reqSampModelRow");
+            const riRow = document.getElementById("reqSampRIRow");
 
             if (source === "model") {
                 if (simRow) simRow.style.display = "none";
@@ -1235,86 +883,67 @@
 
         function getDataSource() {
             const radios = document.querySelectorAll('input[name="dataSourceGroup"]');
-            for (let r of radios) {
-                if (r.checked) {
-                    return r.value;
-                }
+            for (const r of radios) {
+                if (r.checked) return r.value;
             }
             return "interpolation";
         }
 
-        // Toggle uniform mode (disables metric config)
         function toggleUniformMode() {
             const uniform = document.getElementById("uniformSampling").checked;
             const metricContent = document.getElementById("metricContent");
-
-            if (uniform) {
-                metricContent.classList.add("disabled");
-            } else {
-                metricContent.classList.remove("disabled");
+            if (metricContent) {
+                if (uniform) metricContent.classList.add("disabled");
+                else metricContent.classList.remove("disabled");
             }
         }
 
-        // Toggle auto-detect ranges
         function toggleAutoRanges() {
             const auto = document.getElementById("autoDetectRanges").checked;
             const manual = document.getElementById("manualRangesGroup");
-
-            if (auto) {
-                manual.classList.add("disabled");
-            } else {
-                manual.classList.remove("disabled");
+            if (manual) {
+                if (auto) manual.classList.add("disabled");
+                else manual.classList.remove("disabled");
             }
         }
 
-        // Add metric row
         function addMetricRow() {
             const tbody = document.getElementById("metricTableBody");
             const row = document.createElement("tr");
             row.setAttribute("data-metric-id", metricRowId++);
-            
-            // Build select options from available metrics
-            let optionsHtml = '<option value="">-- Select metric --</option>';
-            let avail = normalizeArray(window.availableMetrics);
-            const currentSelected = Array.from(document.querySelectorAll("#metricTableBody .metric-name")).map(s => s.value);
-            const nextMetric = (avail && avail.length > 0) ? (avail.find(m => !currentSelected.includes(m)) || avail[0]) : "";
 
-            if (avail && avail.length > 0) {
-                avail.forEach(metric => {
-                    const sel = (metric === nextMetric) ? ' selected' : '';
-                    optionsHtml += `<option value="${metric}"${sel}>${metric}</option>`;
-                });
-            }
-            
+            let optionsHtml = '<option value="">-- Select metric --</option>';
+            const avail = normalizeArray(window.availableMetrics);
+            const currentSelected = Array.from(document.querySelectorAll("#metricTableBody .metric-name")).map(s => s.value);
+            const nextMetric = avail.length > 0 ? (avail.find(m => !currentSelected.includes(m)) || avail[0]) : "";
+
+            avail.forEach(metric => {
+                const sel = (metric === nextMetric) ? " selected" : "";
+                optionsHtml += `<option value="${metric}"${sel}>${metric}</option>`;
+            });
+
             row.innerHTML = `
-                <td>
-                    <select class="metric-name">
-                        ${optionsHtml}
-                    </select>
-                </td>
+                <td><select class="metric-name">${optionsHtml}</select></td>
                 <td><input type="number" class="metric-weight" value="1" step="0.1" min="0"></td>
                 <td><input type="number" class="metric-alpha" value="1" step="0.1"></td>
                 <td class="metric-row-actions">
-                    <button class="btn-danger btn-icon" onclick="removeMetricRow(this)">✕</button>
+                    <button type="button" class="btn-danger btn-icon" onclick="removeMetricRow(this)" title="Remove metric">✕</button>
                 </td>
             `;
             tbody.appendChild(row);
         }
 
-        // Remove metric row
         function removeMetricRow(btn) {
             const row = btn.closest("tr");
             const tbody = document.getElementById("metricTableBody");
             if (tbody.children.length > 1) {
                 row.remove();
             } else {
-                showAlert("At least one metric is required", "warning");
+                showAlert("At least one metric is required.", "warning");
             }
         }
 
-        // Collect all configuration
         function collectConfig() {
-            // Collect metrics - filter out empty names
             const metricRows = document.querySelectorAll("#metricTableBody tr");
             const metricNames = [];
             const metricWeights = [];
@@ -1322,41 +951,33 @@
 
             metricRows.forEach(row => {
                 const name = row.querySelector(".metric-name").value.trim();
-                // Only include non-empty metric names
-                if (name && name !== "") {
+                if (name) {
                     const weightVal = parseFloat(row.querySelector(".metric-weight").value);
-                    const weight = isNaN(weightVal) ? 1 : weightVal;
                     const alphaVal = parseFloat(row.querySelector(".metric-alpha").value);
-                    const alpha = isNaN(alphaVal) ? 1 : alphaVal;
                     metricNames.push(name);
-                    metricWeights.push(weight);
-                    metricAlphas.push(alpha);
+                    metricWeights.push(isNaN(weightVal) ? 1 : weightVal);
+                    metricAlphas.push(isNaN(alphaVal) ? 1 : alphaVal);
                 }
             });
 
-            // Collect dynamic parameter ranges
-            var paramRanges = {};
+            const paramRanges = {};
             if (window.inputParams) {
                 window.inputParams.forEach(function(p) {
-                    var minEl = document.getElementById("param_" + p.name + "_min");
-                    var maxEl = document.getElementById("param_" + p.name + "_max");
+                    const minEl = document.getElementById("param_" + p.name + "_min");
+                    const maxEl = document.getElementById("param_" + p.name + "_max");
                     paramRanges[p.name] = {
-                        min: minEl ? parseFloat(minEl.value) || NaN : NaN,
-                        max: maxEl ? parseFloat(maxEl.value) || NaN : NaN
+                        min: minEl ? parseFloat(minEl.value) : NaN,
+                        max: maxEl ? parseFloat(maxEl.value) : NaN
                     };
                 });
             }
 
-            // Get axis selections
-            var xAxis = "";
-            var yAxis = "";
-            var xSel = document.getElementById("xAxisParam");
-            var ySel = document.getElementById("yAxisParam");
-            if (xSel) xAxis = xSel.value;
-            if (ySel) yAxis = ySel.value;
+            const xSel = document.getElementById("xAxisParam");
+            const ySel = document.getElementById("yAxisParam");
+            const xAxis = xSel ? xSel.value : "";
+            const yAxis = ySel ? ySel.value : "";
 
-            // Backward compat: also send periodMin/Max and radiusMin/Max
-            var periodMin = NaN, periodMax = NaN, radiusMin = NaN, radiusMax = NaN;
+            let periodMin = NaN, periodMax = NaN, radiusMin = NaN, radiusMax = NaN;
             if (paramRanges.period) {
                 periodMin = paramRanges.period.min;
                 periodMax = paramRanges.period.max;
@@ -1371,89 +992,68 @@
             const blurVal = parseFloat(document.getElementById("blurSigma").value);
 
             return {
-                // Data Source
                 dataSource: getDataSource(),
-
-                // Sampling
-                numPoints: parseInt(document.getElementById("numPoints").value),
-                maxAttempts: parseInt(document.getElementById("maxAttempts").value),
+                numPoints: parseInt(document.getElementById("numPoints").value, 10),
+                maxAttempts: parseInt(document.getElementById("maxAttempts").value, 10),
                 minSeparation: parseFloat(document.getElementById("minSeparation").value),
                 rtpThreshold: parseFloat(document.getElementById("rtpThreshold").value),
                 densityThreshold: isNaN(densVal) ? 0 : densVal,
                 uniformSampling: document.getElementById("uniformSampling").checked,
                 enforceOriginalSpacing: document.getElementById("enforceOriginalSpacing").checked,
-
-                // Dynamic parameter ranges
                 autoDetectRanges: document.getElementById("autoDetectRanges").checked,
                 paramRanges: paramRanges,
                 xAxisParam: xAxis,
                 yAxisParam: yAxis,
-
-                // Backward compat (hardcoded names)
                 periodMin: periodMin,
                 periodMax: periodMax,
                 radiusMin: radiusMin,
                 radiusMax: radiusMax,
-
-                // Metrics
                 metricNames: metricNames,
                 metricWeights: metricWeights,
                 metricAlphas: metricAlphas,
                 overallExponent: isNaN(expVal) ? 1 : expVal,
                 blurSigma: isNaN(blurVal) ? 0 : blurVal,
-
-                // Output
                 outputFile: document.getElementById("outputFile").value,
                 paramName1: document.getElementById("paramName1").value,
                 paramUnit1: document.getElementById("paramUnit1").value,
                 paramName2: document.getElementById("paramName2").value,
                 paramUnit2: document.getElementById("paramUnit2").value,
-                precision: parseInt(document.getElementById("precision").value) || 6,
+                precision: parseInt(document.getElementById("precision").value, 10) || 6,
                 includeOriginal: document.getElementById("includeOriginal").checked,
-
-                // Visualization
                 colormap: document.getElementById("colormap").value,
-                gridResolution: parseInt(document.getElementById("gridResolution").value) || 500,
+                gridResolution: parseInt(document.getElementById("gridResolution").value, 10) || 500,
                 showOriginal: document.getElementById("showOriginal").checked,
                 showGenerated: document.getElementById("showGenerated").checked,
                 originalColor: document.getElementById("originalColor").value,
                 generatedColor: document.getElementById("generatedColor").value,
-                pointSize: parseInt(document.getElementById("pointSize").value) || 10
+                pointSize: parseInt(document.getElementById("pointSize").value, 10) || 10
             };
         }
 
-        // Main actions
         function loadData() {
-            if (!htmlComponent) return;
             setStatus("loading", "Loading data...");
-            htmlComponent.sendEventToMATLAB("LoadData", collectConfig());
+            sendEvent("LoadData", collectConfig());
         }
 
         function runSampling() {
-            if (!htmlComponent) return;
             setStatus("loading", "Running adaptive sampling...");
             showProgress(true);
             document.getElementById("btnRun").disabled = true;
-            htmlComponent.sendEventToMATLAB("RunSampling", collectConfig());
+            sendEvent("RunSampling", collectConfig());
         }
 
         function previewDensity() {
-            if (!htmlComponent) return;
             setStatus("loading", "Generating density preview...");
-            htmlComponent.sendEventToMATLAB("PreviewDensity", collectConfig());
+            sendEvent("PreviewDensity", collectConfig());
         }
 
         function exportResults() {
-            if (!htmlComponent) return;
             setStatus("loading", "Exporting results...");
-            htmlComponent.sendEventToMATLAB("ExportResults", collectConfig());
+            sendEvent("ExportResults", collectConfig());
         }
 
         function resetAll() {
-            if (htmlComponent) {
-                htmlComponent.sendEventToMATLAB("Reset", {});
-            }
-            // Reset UI
+            sendEvent("Reset", {});
             document.getElementById("numPoints").value = 100;
             document.getElementById("maxAttempts").value = 1000000;
             document.getElementById("minSeparation").value = 5;
@@ -1464,23 +1064,19 @@
             document.getElementById("statPoints").textContent = "0";
             document.getElementById("statAcceptance").textContent = "0%";
             document.getElementById("statOriginal").textContent = "0";
-
+            showProgress(false);
             setStatus("ready", "Ready");
         }
 
         // ============================================================
-        // NaN / Failed Points Handling
+        // NaN / Failed Points Recovery
         // ============================================================
-        let currentNanResult = null;
-        let nanHighlightActive = false;
-
         function findNanPoints() {
-            if (!htmlComponent) return;
             setStatus("loading", "Scanning for NaN metrics...");
             const btn = document.getElementById("btnFindNan");
             if (btn) btn.disabled = true;
             const prec = parseInt(document.getElementById("nanPrecision")?.value || "6", 10);
-            htmlComponent.sendEventToMATLAB("FindNanPoints", { precision: prec });
+            sendEvent("FindNanPoints", { precision: prec });
         }
 
         function handleNanPointsFound(event) {
@@ -1491,19 +1087,25 @@
             currentNanResult = res;
 
             const container = document.getElementById("nanResultsContainer");
+            const headerBadge = document.getElementById("nanHeaderBadge");
             if (!container) return;
 
             if (!res.hasNans || res.count === 0) {
                 container.style.display = "block";
+                if (headerBadge) {
+                    headerBadge.style.display = "inline-flex";
+                    headerBadge.className = "header-badge badge-teal";
+                    headerBadge.textContent = "0 NaNs";
+                }
                 const titleEl = document.getElementById("nanSummaryTitle");
                 if (titleEl) {
-                    titleEl.innerHTML = "✓ No NaN values detected in any metric!";
-                    titleEl.style.color = "var(--success)";
+                    titleEl.textContent = "✓ No NaN values detected in any metric.";
+                    titleEl.style.color = "var(--pal-c80)";
                 }
                 const badgesDiv = document.getElementById("nanMetricsBadges");
                 if (badgesDiv) badgesDiv.innerHTML = "";
                 const tbody = document.getElementById("nanTableBody");
-                if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="padding:8px;text-align:center;color:var(--text-secondary);">All ' + (res.totalRows || 0) + ' entries have valid finite metric values.</td></tr>';
+                if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="padding:8px;text-align:center;color:var(--text-secondary);">All ' + (res.totalRows || 0) + ' entries have finite metric values.</td></tr>';
                 document.getElementById("btnExportNan").disabled = true;
                 document.getElementById("btnCopyNan").disabled = true;
                 document.getElementById("btnHighlightNan").disabled = true;
@@ -1513,35 +1115,36 @@
             }
 
             container.style.display = "block";
+            if (headerBadge) {
+                headerBadge.style.display = "inline-flex";
+                headerBadge.className = "header-badge badge-gold";
+                headerBadge.textContent = res.count + " pts";
+            }
             const titleEl = document.getElementById("nanSummaryTitle");
             if (titleEl) {
-                titleEl.innerHTML = "⚠️ Found " + res.count + " Unique Failed Geometries (" + res.totalNanRows + " NaN entries):";
+                titleEl.textContent = "⚠ Found " + res.count + " unique geometries (" + res.totalNanRows + " NaN entries):";
                 titleEl.style.color = "var(--pal-d80)";
             }
 
-            // Populate badges for metrics with NaNs
             const badgesDiv = document.getElementById("nanMetricsBadges");
             if (badgesDiv) {
-                let badgeHtml = '';
-                const metricsWithNan = normalizeArray(res.metricsWithNan);
-                metricsWithNan.forEach(m => {
-                    badgeHtml += '<span class="nan-badge">' + m.name + ' (' + m.nanCount + ' NaNs)</span>';
+                let badgeHtml = "";
+                normalizeArray(res.metricsWithNan).forEach(m => {
+                    badgeHtml += '<span class="nan-badge">' + m.name + " (" + m.nanCount + ")</span>";
                 });
                 badgesDiv.innerHTML = badgeHtml;
             }
 
-            // Populate table of unique geometry points
             const tbody = document.getElementById("nanTableBody");
             if (tbody) {
-                let rowsHtml = '';
-                const pointList = normalizeArray(res.pointList);
-                pointList.forEach((pt, idx) => {
+                let rowsHtml = "";
+                normalizeArray(res.pointList).forEach((pt, idx) => {
                     const failedStr = normalizeArray(pt.failedMetrics).join(", ");
-                    rowsHtml += '<tr>' +
-                        '<td style="padding:2px 5px;border-bottom:1px solid var(--border-subtle);color:var(--text-secondary);">' + (idx + 1) + '</td>' +
-                        '<td style="padding:2px 5px;border-bottom:1px solid var(--border-subtle);color:var(--pal-c80);font-weight:600;">' + (pt.paramStr || '') + '</td>' +
-                        '<td style="padding:2px 5px;border-bottom:1px solid var(--border-subtle);color:var(--pal-d80);">' + failedStr + '</td>' +
-                        '</tr>';
+                    rowsHtml += "<tr>" +
+                        '<td style="color:var(--text-secondary);">' + (idx + 1) + "</td>" +
+                        '<td style="color:var(--pal-c80);font-weight:600;">' + (pt.paramStr || "") + "</td>" +
+                        '<td style="color:var(--pal-d80);">' + failedStr + "</td>" +
+                        "</tr>";
                 });
                 tbody.innerHTML = rowsHtml;
             }
@@ -1550,28 +1153,24 @@
             document.getElementById("btnCopyNan").disabled = false;
             document.getElementById("btnHighlightNan").disabled = false;
 
-            setStatus("ready", "Found " + res.count + " unique NaN geometry points");
-            showAlert("Found " + res.count + " unique geometry points with NaNs (" + res.totalNanRows + " total). Ready to export for COMSOL.", "warning");
+            setStatus("ready", "Found " + res.count + " unique NaN geometries");
+            showAlert("Found " + res.count + " unique geometries with NaNs (" + res.totalNanRows + " total).", "warning");
         }
 
         function exportNanPoints() {
-            if (!htmlComponent || !currentNanResult) return;
+            if (!currentNanResult) return;
             const outFile = document.getElementById("nanOutputFile")?.value || "comsol_failed_nan_points.txt";
             const fmt = document.getElementById("nanExportFormat")?.value || "param";
             const prec = parseInt(document.getElementById("nanPrecision")?.value || "6", 10);
 
             setStatus("loading", "Exporting COMSOL file...");
-            htmlComponent.sendEventToMATLAB("ExportNanPoints", {
-                outputFile: outFile,
-                format: fmt,
-                precision: prec
-            });
+            sendEvent("ExportNanPoints", { outputFile: outFile, format: fmt, precision: prec });
         }
 
         function handleExportNanComplete(event) {
-            const data = event.Data;
+            const data = event.Data || {};
             setStatus("ready", "Export complete");
-            showAlert("Successfully exported " + (data.count || 0) + " points to " + (data.filename || "COMSOL file"), "success");
+            showAlert("Exported " + (data.count || 0) + " points to " + (data.filename || "COMSOL file"), "success");
         }
 
         function copyNanPoints() {
@@ -1582,7 +1181,7 @@
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(textToCopy).then(() => {
-                    showAlert("Copied COMSOL sweep points to clipboard!", "success");
+                    showAlert("Copied COMSOL sweep points to clipboard.", "success");
                 }).catch(() => {
                     prompt("Copy COMSOL points manually:", textToCopy);
                 });
@@ -1592,7 +1191,7 @@
         }
 
         function toggleHighlightNan() {
-            if (!htmlComponent || !currentNanResult) return;
+            if (!currentNanResult) return;
             nanHighlightActive = !nanHighlightActive;
             const btn = document.getElementById("btnHighlightNan");
             if (nanHighlightActive) {
@@ -1604,10 +1203,12 @@
                 btn.style.borderColor = "";
                 btn.style.color = "";
             }
-            htmlComponent.sendEventToMATLAB("HighlightNanPoints", { show: nanHighlightActive });
+            sendEvent("HighlightNanPoints", { show: nanHighlightActive });
         }
 
-        // Event handlers from MATLAB
+        // ============================================================
+        // Event Handlers from MATLAB
+        // ============================================================
         function handleDataLoaded(event) {
             const data = event.Data;
             if (!data) return;
@@ -1617,9 +1218,8 @@
             const statEl = document.getElementById("statOriginal");
             if (statEl) statEl.textContent = data.numPoints || 0;
 
-            // Handle dynamic input parameters from schema
-            let rawParams = normalizeArray(data.inputParams);
-            if (rawParams && rawParams.length > 0) {
+            const rawParams = normalizeArray(data.inputParams);
+            if (rawParams.length > 0) {
                 window.inputParams = rawParams;
             } else {
                 const pMin = (data.periodMin !== undefined && !isNaN(data.periodMin)) ? data.periodMin : 400;
@@ -1634,49 +1234,46 @@
             buildDynamicParamRanges(window.inputParams);
             buildAxisSelectors(window.inputParams);
 
-            // Update available metrics from MATLAB
-            let rawMetrics = normalizeArray(data.availableMetrics);
-            if (rawMetrics && rawMetrics.length > 0) {
+            const rawMetrics = normalizeArray(data.availableMetrics);
+            if (rawMetrics.length > 0) {
                 window.availableMetrics = rawMetrics;
                 updateMetricDropdowns(rawMetrics);
             }
 
-            showAlert("Data loaded successfully: " + (data.numPoints || 0) + " points", "success");
+            showAlert("Data loaded: " + (data.numPoints || 0) + " points.", "success");
         }
 
         function buildDynamicParamRanges(params) {
             params = normalizeArray(params);
             const container = document.getElementById("dynamicParamRanges");
-            if (!container) return;
-
-            let html = '';
-            params.forEach(function(p) {
-                const pMin = (p.min !== undefined && p.min !== null && !isNaN(p.min)) ? Number(p.min).toFixed(1) : "0.0";
-                const pMax = (p.max !== undefined && p.max !== null && !isNaN(p.max)) ? Number(p.max).toFixed(1) : "100.0";
-                html += `<div class="form-group">
-                    <label>${p.name} Range</label>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <input type="number" id="param_${p.name}_min" placeholder="Min" step="1" value="${pMin}">
+            if (container) {
+                let html = "";
+                params.forEach(function(p) {
+                    const pMin = (p.min !== undefined && p.min !== null && !isNaN(p.min)) ? Number(p.min).toFixed(1) : "0.0";
+                    const pMax = (p.max !== undefined && p.max !== null && !isNaN(p.max)) ? Number(p.max).toFixed(1) : "100.0";
+                    html += `<div class="field-row">
+                        <div class="field">
+                            <label for="param_${p.name}_min">${p.name} Min</label>
+                            <input type="number" id="param_${p.name}_min" step="1" value="${pMin}">
                         </div>
-                        <div class="form-group">
-                            <input type="number" id="param_${p.name}_max" placeholder="Max" step="1" value="${pMax}">
+                        <div class="field">
+                            <label for="param_${p.name}_max">${p.name} Max</label>
+                            <input type="number" id="param_${p.name}_max" step="1" value="${pMax}">
                         </div>
-                    </div>
-                </div>`;
-            });
-            container.innerHTML = html;
+                    </div>`;
+                });
+                container.innerHTML = html;
+            }
 
-            // Build detected ranges info
             const infoContainer = document.getElementById("detectedRangesContent");
             if (infoContainer) {
-                let infoHtml = '';
+                let infoHtml = "";
                 params.forEach(function(p) {
                     const pMin = (p.min !== undefined && p.min !== null && !isNaN(p.min)) ? Number(p.min).toFixed(1) : "0.0";
                     const pMax = (p.max !== undefined && p.max !== null && !isNaN(p.max)) ? Number(p.max).toFixed(1) : "100.0";
                     infoHtml += `<p>${p.name}: ${pMin} – ${pMax}</p>`;
                 });
-                infoContainer.innerHTML = infoHtml;
+                infoContainer.innerHTML = infoHtml || "<p>No data loaded yet.</p>";
             }
         }
 
@@ -1689,33 +1286,25 @@
             const curX = xSelect.value;
             const curY = ySelect.value;
 
-            let html = '';
+            let html = "";
             params.forEach(function(p) {
                 html += `<option value="${p.name}">${p.name}</option>`;
             });
             xSelect.innerHTML = html;
             ySelect.innerHTML = html;
 
-            if (curX && params.some(p => p.name === curX)) {
-                xSelect.value = curX;
-            } else if (params.length >= 1) {
-                xSelect.value = params[0].name;
-            }
+            if (curX && params.some(p => p.name === curX)) xSelect.value = curX;
+            else if (params.length >= 1) xSelect.value = params[0].name;
 
-            if (curY && params.some(p => p.name === curY)) {
-                ySelect.value = curY;
-            } else if (params.length >= 2) {
-                ySelect.value = params[1].name;
-            } else if (params.length >= 1) {
-                ySelect.value = params[0].name;
-            }
+            if (curY && params.some(p => p.name === curY)) ySelect.value = curY;
+            else if (params.length >= 2) ySelect.value = params[1].name;
+            else if (params.length >= 1) ySelect.value = params[0].name;
         }
 
         function onAxisChange() {
-            // The axis selection is used when collecting config
+            // Selection read by collectConfig()
         }
 
-        // Update all metric dropdown options with available metrics
         function updateMetricDropdowns(metrics) {
             metrics = normalizeArray(metrics);
             let optionsHtml = '<option value="">-- Select metric --</option>';
@@ -1723,47 +1312,47 @@
                 optionsHtml += `<option value="${metric}">${metric}</option>`;
             });
 
-            // Update all existing select elements
+            const preferredOrder = ["EE_V_broad", "EE_V_laser", "EE_V", "EF_vol_avg", "EF_vol"];
             const selects = document.querySelectorAll(".metric-name");
-            selects.forEach((select, idx) => {
+            selects.forEach(select => {
                 const currentValue = select.value;
                 select.innerHTML = optionsHtml;
                 if (currentValue && metrics.includes(currentValue)) {
-                    select.value = currentValue;  // Restore previous selection if it still exists
+                    select.value = currentValue;
                 } else if (metrics.length > 0) {
-                    // Auto-select sensible metric default
-                    const pref = metrics.find(m => m === "EF_vol_avg" || m === "EF_vol" || m.toLowerCase().includes("ef")) || metrics[0];
+                    let pref = preferredOrder.find(p => metrics.includes(p));
+                    if (!pref) {
+                        pref = metrics.find(m => m.toLowerCase().includes("ee_v") || m.toLowerCase().includes("ef")) || metrics[0];
+                    }
                     select.value = pref;
                 }
             });
         }
 
         function handleProgress(event) {
-            const data = event.Data;
+            const data = event.Data || {};
             updateProgress(data.percent, data.message);
         }
 
         function handleSamplingComplete(event) {
-            const data = event.Data;
+            const data = event.Data || {};
             showProgress(false);
             document.getElementById("btnRun").disabled = false;
             document.getElementById("btnExport").disabled = false;
 
             document.getElementById("statPoints").textContent = data.count;
-            document.getElementById("statAcceptance").textContent =
-                (data.acceptanceRate * 100).toFixed(2) + "%";
+            document.getElementById("statAcceptance").textContent = (data.acceptanceRate * 100).toFixed(2) + "%";
 
             setStatus("ready", "Sampling complete: " + data.count + " points generated");
-            showAlert("Generated " + data.count + " points with " +
-                (data.acceptanceRate * 100).toFixed(2) + "% acceptance rate", "success");
+            showAlert("Generated " + data.count + " points (" + (data.acceptanceRate * 100).toFixed(2) + "% acceptance).", "success");
         }
 
-        function handleDensityPreview(event) {
+        function handleDensityPreview() {
             setStatus("ready", "Density preview updated");
         }
 
         function handleExportComplete(event) {
-            const data = event.Data;
+            const data = event.Data || {};
             setStatus("ready", "Exported to " + data.filename);
             showAlert("Results exported to " + data.filename, "success");
         }
@@ -1783,22 +1372,20 @@
             setStatus("ready", event.Data);
         }
 
-        function handleConfigLoaded(event) {
-            const cfg = event.Data;
+        function handleConfigLoaded() {
             // Config loaded event is handled by MATLAB backend
         }
 
-        // UI helpers
         function setStatus(type, message) {
             const indicator = document.getElementById("statusIndicator");
             const text = document.getElementById("statusText");
-
-            indicator.className = "status-indicator";
-            if (type === "loading") indicator.classList.add("loading");
-            else if (type === "error") indicator.classList.add("error");
-            else if (type === "warning") indicator.classList.add("warning");
-
-            text.textContent = message;
+            if (indicator) {
+                indicator.className = "status-indicator";
+                if (type === "loading") indicator.classList.add("loading");
+                else if (type === "error") indicator.classList.add("error");
+                else if (type === "warning") indicator.classList.add("warning");
+            }
+            if (text) text.textContent = message;
         }
 
         function showProgress(show) {
@@ -1809,18 +1396,30 @@
             }
         }
 
-        function appendLog(msg, level) {
-            if (window.htmlComponent) {
-                window.htmlComponent.sendEventToMATLAB("LogMessage", { message: msg, stage: "Stage 2 — Sampling", level: level || "info" });
+        function updateProgress(percent, message) {
+            const fill = document.getElementById("progressFill");
+            if (fill && percent !== null && percent !== undefined) fill.style.width = percent + "%";
+            const pctEl = document.getElementById("progressPercent");
+            if (pctEl && percent !== null && percent !== undefined) {
+                pctEl.textContent = (typeof percent === "number" ? percent.toFixed(0) : percent) + "%";
             }
+            if (message) {
+                const txtEl = document.getElementById("progressText");
+                if (txtEl) txtEl.textContent = message;
+                sendEvent("LogMessage", { message: message, stage: "Stage 2 — Sampling", level: "info" });
+            }
+            sendEvent("ProgressUpdate", { percent: percent || 0, message: message || "", stage: "Stage 2 — Sampling" });
         }
 
         function dbUpdateBanner(d) {
-            var banner = document.getElementById("dbStatusBanner");
+            const banner = document.getElementById("dbStatusBanner");
             if (!banner || !d) return;
-            if (!d.hasSimData && !d.hasModel) { banner.style.display = "none"; return; }
+            if (!d.hasSimData && !d.hasModel) {
+                banner.style.display = "none";
+                return;
+            }
             banner.style.display = "block";
-            var parts = [];
+            const parts = [];
             if (d.hasSimData) parts.push(d.simEntries + " sim");
             if (d.hasModel) parts.push("Model \u2713");
             if (d.hasPredictions) parts.push(d.predEntries + " pred");
@@ -1829,43 +1428,35 @@
 
         function updateSamplingRequirements(d) {
             if (!d) return;
-            var src = getDataSource();
-            // Sim data
-            var simEl = document.getElementById("reqSampSimStatus");
+            const simEl = document.getElementById("reqSampSimStatus");
             if (simEl) {
-                if (d.hasSimData) { simEl.textContent = "\u2713 " + (d.simEntries || "") + " entries"; simEl.className = "req-badge req-ok"; }
-                else { simEl.textContent = "\u2717 Not loaded"; simEl.className = "req-badge req-missing"; }
+                if (d.hasSimData) {
+                    simEl.textContent = "\u2713 " + (d.simEntries || "") + " entries";
+                    simEl.className = "req-badge req-ok";
+                } else {
+                    simEl.textContent = "\u2717 Not loaded";
+                    simEl.className = "req-badge req-missing";
+                }
             }
-            // Model
-            var modelEl = document.getElementById("reqSampModelStatus");
+            const modelEl = document.getElementById("reqSampModelStatus");
             if (modelEl) {
-                if (d.hasModel) { modelEl.textContent = "\u2713 Loaded"; modelEl.className = "req-badge req-ok"; }
-                else { modelEl.textContent = "\u2717 Not loaded"; modelEl.className = "req-badge req-missing"; }
+                if (d.hasModel) {
+                    modelEl.textContent = "\u2713 Loaded";
+                    modelEl.className = "req-badge req-ok";
+                } else {
+                    modelEl.textContent = "\u2717 Not loaded";
+                    modelEl.className = "req-badge req-missing";
+                }
             }
-            // RI
-            var riEl = document.getElementById("reqSampRIStatus");
+            const riEl = document.getElementById("reqSampRIStatus");
             if (riEl) {
-                if (d.hasRI) { riEl.textContent = "\u2713 Loaded"; riEl.className = "req-badge req-ok"; }
-                else { riEl.textContent = "\u2717 Not loaded"; riEl.className = "req-badge req-missing"; }
-            }
-        }
-
-        function updateProgress(percent, message) {
-            var fill = document.getElementById("progressFill");
-            if (fill && percent !== null && percent !== undefined) fill.style.width = percent + "%";
-            var pctEl = document.getElementById("progressPercent");
-            if (pctEl && percent !== null && percent !== undefined) pctEl.textContent = (typeof percent === 'number' ? percent.toFixed(0) : percent) + "%";
-            if (message) {
-                var txtEl = document.getElementById("progressText");
-                if (txtEl) txtEl.textContent = message;
-                appendLog(message);
-            }
-            if (window.htmlComponent) {
-                window.htmlComponent.sendEventToMATLAB("ProgressUpdate", {
-                    percent: percent || 0,
-                    message: message || "",
-                    stage: "Stage 2 — Sampling"
-                });
+                if (d.hasRI) {
+                    riEl.textContent = "\u2713 Loaded";
+                    riEl.className = "req-badge req-ok";
+                } else {
+                    riEl.textContent = "\u2717 Not loaded";
+                    riEl.className = "req-badge req-missing";
+                }
             }
         }
 
@@ -1873,27 +1464,30 @@
             const banner = document.getElementById("alertBanner");
             const icon = document.getElementById("alertIcon");
             const msg = document.getElementById("alertMessage");
+            if (!banner || !icon || !msg) return;
 
-            banner.className = "alert-banner active " + type;
+            banner.className = "alert-banner active " + (type || "info");
             msg.textContent = message;
 
             if (type === "error") icon.textContent = "❌";
             else if (type === "warning") icon.textContent = "⚠";
             else if (type === "success") icon.textContent = "✓";
+            else icon.textContent = "ℹ";
 
-            // Auto-hide after 5 seconds for success/warning
             if (type !== "error") {
                 setTimeout(hideAlert, 5000);
             }
         }
 
         function hideAlert() {
-            document.getElementById("alertBanner").classList.remove("active");
+            const banner = document.getElementById("alertBanner");
+            if (banner) banner.classList.remove("active");
         }
 
-        // Initialize on load (if not called by MATLAB setup)
         document.addEventListener("DOMContentLoaded", function() {
-            toggleUniformMode(); // Apply initial state
+            toggleUniformMode();
+            toggleAutoRanges();
+            toggleDataSourceMode();
         });
     </script>
 </body>

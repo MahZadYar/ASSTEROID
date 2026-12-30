@@ -559,8 +559,8 @@ classdef SamplingController < handle
             cfg.yAxisParam     = yParam;
             cfg.showOriginal   = gf("showOriginal", true);
             cfg.showGenerated  = gf("showGenerated", true);
-            cfg.originalColor  = gs("originalColor", "#ef4444");
-            cfg.generatedColor = gs("generatedColor", "#10b981");
+            cfg.originalColor  = gs("originalColor", "#ebb34f");
+            cfg.generatedColor = gs("generatedColor", "#48b2ac");
             cfg.pointSize      = gf("pointSize", 30);
         end
 
