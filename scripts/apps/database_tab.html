@@ -451,22 +451,25 @@ function updateStatus(d) {
     if (!d) return;
 
     // DB file path
-    if (d.dbFile) {
-        document.getElementById("dbFile").value = d.dbFile;
+    var dbFileTxt = asText(d.dbFile);
+    if (dbFileTxt) {
+        document.getElementById("dbFile").value = dbFileTxt;
     }
 
     // Working directory
-    if (d.workDir) {
-        document.getElementById("workDirDisplay").textContent = d.workDir;
+    var workDirTxt = asText(d.workDir);
+    if (workDirTxt) {
+        document.getElementById("workDirDisplay").textContent = workDirTxt;
     }
 
     // Branch file paths (fill if returned)
     fillIfEmpty("simDataFile", d.simFile);
     fillIfEmpty("modelFileInput", d.modelFile);
     if (d.analyteFile !== undefined) {
+        var analyteTxt = asText(d.analyteFile);
         var afEl = document.getElementById("analyteFileInput");
-        if (afEl) afEl.value = d.analyteFile;
-        var normAf = String(d.analyteFile || "").replace(/\\/g, "/").toLowerCase();
+        if (afEl) afEl.value = analyteTxt;
+        var normAf = analyteTxt.replace(/\\/g, "/").toLowerCase();
         document.querySelectorAll(".analyte-preset-btn").forEach(function(btn) {
             var targetFile = (btn.getAttribute("data-preset-file") || "").toLowerCase();
             var isMatch = normAf.length > 0 && targetFile.length > 0 && normAf.endsWith("/" + targetFile);
@@ -512,12 +515,12 @@ function updateStatus(d) {
     // Dynamic auto-detected placeholders, hint line & metric chips
     var dsInput = document.getElementById("designSpace");
     var dsHint = document.getElementById("designSpaceHint");
-    var autoDS = (d.autoDesignSpace || "").trim();
+    var autoDS = asText(d.autoDesignSpace).trim();
     if (dsInput) {
         dsInput.placeholder = autoDS ? autoDS : "Auto-detected from db.Sim / db.Schema...";
     }
     if (dsHint) {
-        var curDS = (d.designSpace || "").trim();
+        var curDS = asText(d.designSpace).trim();
         if (autoDS && autoDS !== curDS) {
             dsHint.textContent = "Detected: " + autoDS;
             dsHint.style.display = "block";
@@ -528,7 +531,7 @@ function updateStatus(d) {
     }
 
     var mnInput = document.getElementById("metricNames");
-    var autoMN = (d.autoMetricNames || "").trim();
+    var autoMN = asText(d.autoMetricNames).trim();
     if (mnInput) {
         mnInput.placeholder = autoMN ? autoMN : "Auto-detected from db.Sim / db.Pred...";
     }
@@ -555,10 +558,17 @@ function updateStatus(d) {
     }
 }
 
+function asText(v) {
+    if (v === undefined || v === null) return "";
+    if (Array.isArray(v)) return v.length > 0 && v[0] != null ? String(v[0]) : "";
+    return String(v);
+}
+
 function fillIfEmpty(id, value) {
-    if (!value) return;
+    var txt = asText(value);
+    if (!txt) return;
     var el = document.getElementById(id);
-    if (el && !el.value) el.value = value;
+    if (el && !el.value) el.value = txt;
 }
 
 var DEFAULT_DB_ANALYTES = [
@@ -699,7 +709,7 @@ function setCard(id, hasData, loadedText, emptyText) {
 function fillIfFocused(id, value) {
     var el = document.getElementById(id);
     if (!el || document.activeElement === el) return;
-    if (value !== undefined && value !== null) el.value = value;
+    if (value !== undefined && value !== null) el.value = asText(value);
 }
 
 function handleProgress(data) {
