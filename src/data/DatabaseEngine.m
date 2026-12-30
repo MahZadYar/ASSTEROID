@@ -323,13 +323,15 @@ classdef DatabaseEngine
             g = db.Global;
             try
                 meta = summarizeProjectMetadata(db);
-                if (~isfield(g, "DesignSpace") || strlength(strtrim(string(g.DesignSpace))) == 0) ...
-                        && strlength(meta.autoDesignSpace) > 0
-                    g.DesignSpace = meta.autoDesignSpace;
+                hasDP = isfield(g, "DesignParams") && ~isempty(g.DesignParams) ...
+                    && any(strlength(strtrim(string(g.DesignParams(:)))) > 0);
+                if ~hasDP && ~isempty(meta.designParams)
+                    g.DesignParams = meta.designParams;
                 end
-                if (~isfield(g, "MetricNames") || strlength(strtrim(string(g.MetricNames))) == 0) ...
-                        && strlength(meta.autoMetricNames) > 0
-                    g.MetricNames = meta.autoMetricNames;
+                hasTM = isfield(g, "TargetMetrics") && ~isempty(g.TargetMetrics) ...
+                    && any(strlength(strtrim(string(g.TargetMetrics(:)))) > 0);
+                if ~hasTM && ~isempty(meta.targetMetrics)
+                    g.TargetMetrics = meta.targetMetrics;
                 end
             catch
             end

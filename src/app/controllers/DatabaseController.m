@@ -154,14 +154,14 @@ classdef DatabaseController < handle
                         if ~isfield(sess.db, "Global") || ~isstruct(sess.db.Global)
                             sess.db.Global = struct();
                         end
-                        if isfield(eventData, "projectName"), sess.db.Global.ProjectName = string(eventData.projectName); end
-                        if isfield(eventData, "authors"),     sess.db.Global.Authors     = string(eventData.authors); end
-                        if isfield(eventData, "geometry"),    sess.db.Global.Geometry    = string(eventData.geometry); end
-                        if isfield(eventData, "substrate"),   sess.db.Global.Substrate   = string(eventData.substrate); end
-                        if isfield(eventData, "solver"),      sess.db.Global.Solver      = string(eventData.solver); end
-                        if isfield(eventData, "designSpace"), sess.db.Global.DesignSpace = string(eventData.designSpace); end
-                        if isfield(eventData, "metricNames"), sess.db.Global.MetricNames = string(eventData.metricNames); end
-                        if isfield(eventData, "description"), sess.db.Global.Description = string(eventData.description); end
+                        if isfield(eventData, "projectName"),   sess.db.Global.ProjectName   = string(eventData.projectName); end
+                        if isfield(eventData, "authors"),       sess.db.Global.Authors       = string(eventData.authors); end
+                        if isfield(eventData, "geometry"),      sess.db.Global.Geometry      = string(eventData.geometry); end
+                        if isfield(eventData, "substrate"),     sess.db.Global.Substrate     = string(eventData.substrate); end
+                        if isfield(eventData, "solver"),        sess.db.Global.Solver        = string(eventData.solver); end
+                        if isfield(eventData, "designParams"),  sess.db.Global.DesignParams  = DatabaseController.parseIdentifierList(eventData.designParams); end
+                        if isfield(eventData, "targetMetrics"), sess.db.Global.TargetMetrics = DatabaseController.parseIdentifierList(eventData.targetMetrics); end
+                        if isfield(eventData, "description"),   sess.db.Global.Description   = string(eventData.description); end
                         sess.markDirty();
                         if ~isempty(fig_) && isvalid(fig_)
                             fig_.UserData.db = sess.db;
@@ -175,12 +175,12 @@ classdef DatabaseController < handle
                         end
                         meta = summarizeProjectMetadata(sess.db);
                         updated = false;
-                        if strlength(meta.autoDesignSpace) > 0
-                            sess.db.Global.DesignSpace = meta.autoDesignSpace;
+                        if ~isempty(meta.designParams)
+                            sess.db.Global.DesignParams = meta.designParams;
                             updated = true;
                         end
-                        if strlength(meta.autoMetricNames) > 0
-                            sess.db.Global.MetricNames = meta.autoMetricNames;
+                        if ~isempty(meta.targetMetrics)
+                            sess.db.Global.TargetMetrics = meta.targetMetrics;
                             updated = true;
                         end
                         if updated
@@ -189,10 +189,10 @@ classdef DatabaseController < handle
                                 fig_.UserData.db = sess.db;
                                 fig_.UserData.dbDirty = true;
                             end
-                            obj.sendProgress("Auto-filled project metadata from loaded database branches.");
+                            obj.sendProgress("Auto-detected design parameters and target metrics from loaded database.");
                             obj.broadcastStatus();
                         else
-                            obj.sendProgress("No simulation or prediction branches loaded yet to auto-detect metadata.");
+                            obj.sendProgress("No schema, simulation, or prediction branches loaded yet to auto-detect references.");
                         end
 
                     case "InspectDb"
@@ -741,6 +741,32 @@ classdef DatabaseController < handle
             else
                 node.type = class(val);
                 node.value = '<unsupported>';
+            end
+        end
+
+        function list = parseIdentifierList(raw)
+        % PARSEIDENTIFIERLIST Convert comma/semicolon text, cellstr, or string array to 1xK string identifiers.
+            list = strings(1, 0);
+            if isempty(raw)
+                return;
+            end
+            if iscell(raw)
+                tokens = string(raw(:)');
+            elseif isstring(raw) || ischar(raw)
+                tokens = string(raw(:)');
+            else
+                return;
+            end
+            out = strings(1, 0);
+            for k = 1:numel(tokens)
+                parts = strtrim(split(tokens(k), [",", ";"]));
+                parts = parts(strlength(parts) > 0);
+                if ~isempty(parts)
+                    out = [out, reshape(parts, 1, [])]; %#ok<AGROW>
+                end
+            end
+            if ~isempty(out)
+                list = unique(out, "stable");
             end
         end
     end

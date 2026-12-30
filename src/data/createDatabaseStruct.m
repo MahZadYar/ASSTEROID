@@ -10,14 +10,14 @@ function db = createDatabaseStruct(options)
 %   single container suitable for HDF5 export.
 %
 %   Name-Value Arguments:
-%       ProjectName  - string (default: "ASSTEROID")
-%       Authors      - string (default: "")
-%       Geometry     - string (default: "Hex-Sphr-Au")
-%       Substrate    - string (default: "McPeak-HFilm")
-%       Solver       - string (default: "")
-%       DesignSpace  - string (default: "")
-%       MetricNames  - string (default: "")
-%       Description  - string (default: "")
+%       ProjectName   - string (default: "ASSTEROID")
+%       Authors       - string (default: "")
+%       Geometry      - string (default: "Hex-Sphr-Au")
+%       Substrate     - string (default: "McPeak-HFilm")
+%       Solver        - string (default: "")
+%       DesignParams  - 1xK string (default: ["period", "radius", "lambda"])
+%       TargetMetrics - 1xM string (default: ["Abs", "EF_max", "EE_V", "EE_S"])
+%       Description   - string (default: "")
 %
 %   Output:
 %       db - struct with empty branches: Global, Sim, Interp, Pred, Optima, Basins, Model, RI
@@ -25,14 +25,14 @@ function db = createDatabaseStruct(options)
 %   See also: populateBranch, exportDatabaseToHDF5, summarizeProjectMetadata
 
     arguments
-        options.ProjectName (1,1) string = "ASSTEROID"
-        options.Authors     (1,1) string = ""
-        options.Geometry    (1,1) string = "Hex-Sphr-Au"
-        options.Substrate   (1,1) string = "McPeak-HFilm"
-        options.Solver      (1,1) string = ""
-        options.DesignSpace (1,1) string = ""
-        options.MetricNames (1,1) string = ""
-        options.Description (1,1) string = ""
+        options.ProjectName   (1,1) string = "ASSTEROID"
+        options.Authors       (1,1) string = ""
+        options.Geometry      (1,1) string = "Hex-Sphr-Au"
+        options.Substrate     (1,1) string = "McPeak-HFilm"
+        options.Solver        (1,1) string = ""
+        options.DesignParams  (1,:) string = ["period", "radius", "lambda"]
+        options.TargetMetrics (1,:) string = ["Abs", "EF_max", "EE_V", "EE_S"]
+        options.Description   (1,1) string = ""
     end
 
     % Initialize root struct
@@ -48,8 +48,8 @@ function db = createDatabaseStruct(options)
         'Geometry', options.Geometry, ...
         'Substrate', options.Substrate, ...
         'Solver', options.Solver, ...
-        'DesignSpace', options.DesignSpace, ...
-        'MetricNames', options.MetricNames, ...
+        'DesignParams', options.DesignParams, ...
+        'TargetMetrics', options.TargetMetrics, ...
         'Description', options.Description ...
     );
 

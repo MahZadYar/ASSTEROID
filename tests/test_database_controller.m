@@ -25,7 +25,7 @@ assert(session.dbDirty, "Session should be dirty after NewDatabase.");
 assert(isfield(session.db, "Global"), "NewDatabase should populate Global.");
 fprintf("[1] NewDatabase event handling PASSED\n");
 
-%% 4. Test UpdateMetadata event (PaperDOI removed; scientific metadata curated)
+%% 4. Test UpdateMetadata event (PaperDOI removed; structured DesignParams / TargetMetrics)
 assert(~isfield(session.db.Global, "PaperDOI"), "PaperDOI must not exist in default db.Global.");
 metaData = struct( ...
     "projectName", "REE-AuNPoM-Hex", ...
@@ -33,8 +33,8 @@ metaData = struct( ...
     "geometry", "Hex-Sphr-Au", ...
     "substrate", "Au-IBC (McPeak)", ...
     "solver", "COMSOL 6.4", ...
-    "designSpace", "P: 550-1413 nm | r: 40-662 nm", ...
-    "metricNames", "Abs, EF_max, EE_V, EE_S", ...
+    "designParams", "period, radius, lambda", ...
+    "targetMetrics", "Abs, EF_max, EE_V, EE_S", ...
     "description", "Plasmonic metasurface Raman Enhancement Efficacy sweep");
 ctl.handleEvent("UpdateMetadata", metaData);
 assert(session.db.Global.ProjectName == "REE-AuNPoM-Hex", "ProjectName mismatch.");
@@ -42,8 +42,8 @@ assert(session.db.Global.Authors == "M. Moussavi, S. Tamulevicius", "Authors mis
 assert(session.db.Global.Geometry == "Hex-Sphr-Au", "Geometry mismatch.");
 assert(session.db.Global.Substrate == "Au-IBC (McPeak)", "Substrate mismatch.");
 assert(session.db.Global.Solver == "COMSOL 6.4", "Solver mismatch.");
-assert(session.db.Global.DesignSpace == "P: 550-1413 nm | r: 40-662 nm", "DesignSpace mismatch.");
-assert(session.db.Global.MetricNames == "Abs, EF_max, EE_V, EE_S", "MetricNames mismatch.");
+assert(isequal(session.db.Global.DesignParams, ["period", "radius", "lambda"]), "DesignParams mismatch.");
+assert(isequal(session.db.Global.TargetMetrics, ["Abs", "EF_max", "EE_V", "EE_S"]), "TargetMetrics mismatch.");
 assert(session.db.Global.Description == "Plasmonic metasurface Raman Enhancement Efficacy sweep", "Description mismatch.");
 fprintf("[2] UpdateMetadata event handling PASSED\n");
 
@@ -107,7 +107,7 @@ assert(session3.db.Global.AnalyteSpectrumFile == "" && isempty(fieldnames(sessio
     "ClearBranch('Analyte') should reset analyte file and cached spectrum.");
 fprintf("[6] LoadBranch / ClearBranch 9-analyte library PASSED\n");
 
-%% 9. Test summarizeProjectMetadata, AutoFillMetadata, legacy PaperDOI load & HDF5 export
+%% 9. Test summarizeProjectMetadata, AutoFillMetadata, legacy compat & HDF5 export
 session4 = AssteroidSession(testDir);
 ctl4 = DatabaseController(session4, [], []);
 ctl4.handleEvent("NewDatabase", struct());
@@ -118,39 +118,43 @@ session4.db.Sim = struct( ...
     "LaserWl",    785, ...
     "Abs",        rand(2, 5), ...
     "EE_V",       rand(2, 5), ...
-    "EE_V_laser", rand(2, 1), ...
-    "EE_V_broad", rand(2, 1), ...
-    "EE_V_SF6",   rand(2, 1));
+    "ECC",        rand(2, 5), ...
+    "EE_V_laser", rand(2, 1));
+session4.db.Schema = struct( ...
+    "name", {"period", "radius", "lambda", "Abs", "EE_V", "ECC"}, ...
+    "role", {"input",  "input",  "spectral", "metric", "metric", "metric"});
 session4.db.Global.Solver = "COMSOL 6.4";
+session4.db.Global.DesignParams = strings(1, 0);
+session4.db.Global.TargetMetrics = strings(1, 0);
 meta = summarizeProjectMetadata(session4.db);
-assert(contains(meta.autoDesignSpace, "P: 550-1413 nm"), "Expected P range in autoDesignSpace.");
-assert(contains(meta.autoDesignSpace, "r: 40-662 nm"), "Expected r range in autoDesignSpace.");
-assert(contains(meta.autoDesignSpace, "D/P:"), "Expected D/P range in autoDesignSpace.");
-assert(contains(meta.autoDesignSpace, "lambda: 785-1171 nm"), "Expected lambda range in autoDesignSpace.");
-assert(contains(meta.autoMetricNames, "Abs") && contains(meta.autoMetricNames, "EE_V"), ...
-    "Expected Abs and EE_V in autoMetricNames.");
-assert(any(string(meta.scalarFamilies) == "_laser"), "Expected _laser family.");
-assert(any(string(meta.scalarFamilies) == "_broad"), "Expected _broad family.");
-assert(any(contains(string(meta.scalarFamilies), "_analyte")), "Expected _analyte family.");
+assert(isequal(meta.designParams, ["period", "radius", "lambda"]), "Expected schema designParams.");
+assert(isequal(meta.targetMetrics, ["Abs", "EE_V"]), "Expected primary targetMetrics (excluding diagnostic ECC).");
+assert(ismember("ECC", meta.allMetrics), "Expected ECC in allMetrics.");
 
 ctl4.handleEvent("AutoFillMetadata", struct());
-assert(session4.db.Global.DesignSpace == meta.autoDesignSpace, "AutoFillMetadata should stamp DesignSpace.");
-assert(session4.db.Global.MetricNames == meta.autoMetricNames, "AutoFillMetadata should stamp MetricNames.");
+assert(isequal(session4.db.Global.DesignParams, meta.designParams), "AutoFillMetadata should stamp DesignParams.");
+assert(isequal(session4.db.Global.TargetMetrics, meta.targetMetrics), "AutoFillMetadata should stamp TargetMetrics.");
+
+% Verify parseIdentifierList accepts both cellstr/string arrays and comma-separated text
+assert(isequal(DatabaseController.parseIdentifierList("period, radius; lambda, period"), ["period", "radius", "lambda"]));
+assert(isequal(DatabaseController.parseIdentifierList({'Abs', 'EE_V', 'Abs'}), ["Abs", "EE_V"]));
 
 h5Path = fullfile(testDir, "meta_test.h5");
 exportDatabaseToHDF5(session4.db, h5Path);
 assert(string(h5readatt(h5Path, "/Global", "Geometry")) == "Hex-Sphr-Au", "HDF5 Geometry mismatch.");
 assert(string(h5readatt(h5Path, "/Global", "Substrate")) == "McPeak-HFilm", "HDF5 Substrate mismatch.");
 assert(string(h5readatt(h5Path, "/Global", "Solver")) == "COMSOL 6.4", "HDF5 Solver mismatch.");
-assert(string(h5readatt(h5Path, "/Global", "DesignSpace")) == meta.autoDesignSpace, "HDF5 DesignSpace mismatch.");
-assert(string(h5readatt(h5Path, "/Global", "MetricNames")) == meta.autoMetricNames, "HDF5 MetricNames mismatch.");
+assert(isequal(string(h5readatt(h5Path, "/Global", "DesignParams"))', meta.designParams), "HDF5 DesignParams mismatch.");
+assert(isequal(string(h5readatt(h5Path, "/Global", "TargetMetrics"))', meta.targetMetrics), "HDF5 TargetMetrics mismatch.");
 
-% Backward compatibility: status projection handles legacy PaperDOI without error
+% Backward compatibility: status projection handles legacy PaperDOI / DesignSpace without error
 session4.db.Global.PaperDOI = "10.0000/legacy";
+session4.db.Global.DesignSpace = "legacy prose";
 st4 = session4.getStatusStruct();
 assert(~isfield(st4, "paperDOI"), "Status struct must no longer expose paperDOI.");
 assert(st4.geometry == "Hex-Sphr-Au" && st4.solver == "COMSOL 6.4", "Status metadata mismatch.");
-assert(st4.autoDesignSpace == meta.autoDesignSpace, "Status autoDesignSpace mismatch.");
+assert(isequal(string(st4.designParams), meta.designParams), "Status designParams mismatch.");
+assert(isequal(string(st4.targetMetrics), meta.targetMetrics), "Status targetMetrics mismatch.");
 fprintf("[7] summarizeProjectMetadata, AutoFillMetadata, HDF5 export & legacy compat PASSED\n");
 
 fprintf("=== test_database_controller COMPLETED SUCCESSFULLY! ===\n");

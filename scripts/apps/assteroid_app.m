@@ -554,11 +554,10 @@ function status = buildDbStatusStruct(fig)
         "geometry",      "", ...
         "substrate",     "", ...
         "solver",        "", ...
-        "designSpace",   "", ...
-        "metricNames",   "", ...
-        "autoDesignSpace","", ...
-        "autoMetricNames","", ...
-        "detectedMetrics",{{}}, ...
+        "designParams",  {{}}, ...
+        "targetMetrics", {{}}, ...
+        "autoDesignParams",  {{}}, ...
+        "autoTargetMetrics", {{}}, ...
         "description",   "", ...
         "hasSimData",    false, ...
         "simEntries",    0, ...
@@ -593,17 +592,30 @@ function status = buildDbStatusStruct(fig)
         if isfield(g, "Geometry"),    status.geometry    = string(g.Geometry);    end
         if isfield(g, "Substrate"),   status.substrate   = string(g.Substrate);   end
         if isfield(g, "Solver"),      status.solver      = string(g.Solver);      end
-        if isfield(g, "DesignSpace"), status.designSpace = string(g.DesignSpace); end
-        if isfield(g, "MetricNames"), status.metricNames = string(g.MetricNames); end
+        if isfield(g, "DesignParams") && ~isempty(g.DesignParams)
+            dp = strtrim(string(g.DesignParams(:)'));
+            dp = dp(strlength(dp) > 0);
+            status.designParams = cellstr(dp);
+        end
+        if isfield(g, "TargetMetrics") && ~isempty(g.TargetMetrics)
+            tm = strtrim(string(g.TargetMetrics(:)'));
+            tm = tm(strlength(tm) > 0);
+            status.targetMetrics = cellstr(tm);
+        end
         if isfield(g, "Description"), status.description = string(g.Description); end
         if isfield(g, "SimFile"),     status.simFile      = string(g.SimFile);    end
     end
 
     try
         meta = summarizeProjectMetadata(db);
-        status.autoDesignSpace = meta.autoDesignSpace;
-        status.autoMetricNames = meta.autoMetricNames;
-        status.detectedMetrics = meta.detectedMetrics;
+        status.autoDesignParams  = cellstr(meta.designParams);
+        status.autoTargetMetrics = cellstr(meta.targetMetrics);
+        if isempty(status.designParams) && ~isempty(meta.designParams)
+            status.designParams = cellstr(meta.designParams);
+        end
+        if isempty(status.targetMetrics) && ~isempty(meta.targetMetrics)
+            status.targetMetrics = cellstr(meta.targetMetrics);
+        end
     catch
     end
 
@@ -621,6 +633,10 @@ function status = buildDbStatusStruct(fig)
                 status.defaultTrainMetrics = cellstr(specDef);
             end
         end
+    end
+
+    if isempty(status.defaultTrainMetrics) && ~isempty(status.targetMetrics)
+        status.defaultTrainMetrics = status.targetMetrics;
     end
 
     % Model branch

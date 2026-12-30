@@ -28,17 +28,19 @@ function exportDatabaseToHDF5(db, h5File)
         delete(h5File);
     end
 
-    % Auto-fill empty DesignSpace / MetricNames attributes on local copy
+    % Auto-fill empty DesignParams / TargetMetrics attributes on local copy
     if isfield(db, "Global") && isstruct(db.Global)
         try
             meta = summarizeProjectMetadata(db);
-            if (~isfield(db.Global, "DesignSpace") || strlength(strtrim(string(db.Global.DesignSpace))) == 0) ...
-                    && strlength(meta.autoDesignSpace) > 0
-                db.Global.DesignSpace = meta.autoDesignSpace;
+            hasDP = isfield(db.Global, "DesignParams") && ~isempty(db.Global.DesignParams) ...
+                && any(strlength(strtrim(string(db.Global.DesignParams(:)))) > 0);
+            if ~hasDP && ~isempty(meta.designParams)
+                db.Global.DesignParams = meta.designParams;
             end
-            if (~isfield(db.Global, "MetricNames") || strlength(strtrim(string(db.Global.MetricNames))) == 0) ...
-                    && strlength(meta.autoMetricNames) > 0
-                db.Global.MetricNames = meta.autoMetricNames;
+            hasTM = isfield(db.Global, "TargetMetrics") && ~isempty(db.Global.TargetMetrics) ...
+                && any(strlength(strtrim(string(db.Global.TargetMetrics(:)))) > 0);
+            if ~hasTM && ~isempty(meta.targetMetrics)
+                db.Global.TargetMetrics = meta.targetMetrics;
             end
         catch
         end

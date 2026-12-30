@@ -209,6 +209,10 @@
         line-height: 1.3;
         word-break: break-word;
     }
+    .meta-mono-input {
+        font-family: var(--font-mono) !important;
+        font-size: 10.5px !important;
+    }
     .meta-chips {
         display: flex;
         flex-wrap: wrap;
@@ -362,14 +366,18 @@ function inspectDb() {
 }
 
 function updateMetadata() {
+    var dpList = parseIdList(val("designParams"));
+    var tmList = parseIdList(val("targetMetrics"));
+    renderIdChips("designParamChips", dpList, "family");
+    renderIdChips("targetMetricChips", tmList, "");
     window.htmlComponent.sendEventToMATLAB("UpdateMetadata", {
         projectName: val("projectName"),
         authors: val("authors"),
         geometry: val("geometry"),
         substrate: val("substrate"),
         solver: val("solver"),
-        designSpace: val("designSpace"),
-        metricNames: val("metricNames"),
+        designParams: dpList,
+        targetMetrics: tmList,
         description: val("description")
     });
 }
@@ -508,60 +516,77 @@ function updateStatus(d) {
     fillIfFocused("geometry", d.geometry);
     fillIfFocused("substrate", d.substrate);
     fillIfFocused("solver", d.solver);
-    fillIfFocused("designSpace", d.designSpace);
-    fillIfFocused("metricNames", d.metricNames);
     fillIfFocused("description", d.description);
 
-    // Dynamic auto-detected placeholders, hint line & metric chips
-    var dsInput = document.getElementById("designSpace");
-    var dsHint = document.getElementById("designSpaceHint");
-    var autoDS = asText(d.autoDesignSpace).trim();
-    if (dsInput) {
-        dsInput.placeholder = autoDS ? autoDS : "Auto-detected from db.Sim / db.Schema...";
+    // Structured identifier reference fields & chips
+    var dpList = asList(d.designParams);
+    var autoDP = asList(d.autoDesignParams);
+    var dpInput = document.getElementById("designParams");
+    if (dpInput && document.activeElement !== dpInput) {
+        dpInput.value = dpList.join(", ");
     }
-    if (dsHint) {
-        var curDS = asText(d.designSpace).trim();
-        if (autoDS && autoDS !== curDS) {
-            dsHint.textContent = "Detected: " + autoDS;
-            dsHint.style.display = "block";
-        } else {
-            dsHint.textContent = "";
-            dsHint.style.display = "none";
-        }
+    if (dpInput) {
+        dpInput.placeholder = autoDP.length > 0 ? autoDP.join(", ") : "period, radius, lambda";
     }
+    renderIdChips("designParamChips", dpList.length > 0 ? dpList : autoDP, "family");
 
-    var mnInput = document.getElementById("metricNames");
-    var autoMN = asText(d.autoMetricNames).trim();
-    if (mnInput) {
-        mnInput.placeholder = autoMN ? autoMN : "Auto-detected from db.Sim / db.Pred...";
+    var tmList = asList(d.targetMetrics);
+    var autoTM = asList(d.autoTargetMetrics);
+    var tmInput = document.getElementById("targetMetrics");
+    if (tmInput && document.activeElement !== tmInput) {
+        tmInput.value = tmList.join(", ");
     }
-
-    var chipsEl = document.getElementById("metricChips");
-    if (chipsEl) {
-        var rawMetrics = Array.isArray(d.detectedMetrics)
-            ? d.detectedMetrics
-            : (d.detectedMetrics ? [d.detectedMetrics] : []);
-        chipsEl.innerHTML = "";
-        if (rawMetrics.length > 0) {
-            rawMetrics.forEach(function(lbl) {
-                var text = String(lbl || "").trim();
-                if (!text) return;
-                var chip = document.createElement("span");
-                chip.className = "meta-chip" + (text.charAt(0) === "+" ? " family" : "");
-                chip.textContent = text;
-                chipsEl.appendChild(chip);
-            });
-            chipsEl.style.display = "flex";
-        } else {
-            chipsEl.style.display = "none";
-        }
+    if (tmInput) {
+        tmInput.placeholder = autoTM.length > 0 ? autoTM.join(", ") : "Abs, EF_max, EE_V, EE_S";
     }
+    renderIdChips("targetMetricChips", tmList.length > 0 ? tmList : autoTM, "");
 }
 
 function asText(v) {
     if (v === undefined || v === null) return "";
     if (Array.isArray(v)) return v.length > 0 && v[0] != null ? String(v[0]) : "";
     return String(v);
+}
+
+function asList(v) {
+    if (v === undefined || v === null) return [];
+    if (Array.isArray(v)) {
+        var out = [];
+        v.forEach(function(item) {
+            parseIdList(item).forEach(function(tok) {
+                if (out.indexOf(tok) < 0) out.push(tok);
+            });
+        });
+        return out;
+    }
+    return parseIdList(String(v));
+}
+
+function parseIdList(str) {
+    var parts = String(str || "").split(/[,;]+/);
+    var out = [];
+    parts.forEach(function(p) {
+        var t = p.trim();
+        if (t && out.indexOf(t) < 0) out.push(t);
+    });
+    return out;
+}
+
+function renderIdChips(hostId, items, extraClass) {
+    var host = document.getElementById(hostId);
+    if (!host) return;
+    host.innerHTML = "";
+    if (!items || items.length === 0) {
+        host.style.display = "none";
+        return;
+    }
+    items.forEach(function(tok) {
+        var chip = document.createElement("span");
+        chip.className = "meta-chip" + (extraClass ? " " + extraClass : "");
+        chip.textContent = tok;
+        host.appendChild(chip);
+    });
+    host.style.display = "flex";
 }
 
 function fillIfEmpty(id, value) {
@@ -1026,14 +1051,14 @@ function buildTreeNode(node, startOpen) {
                     </div>
                 </div>
                 <div class="field">
-                    <label>Design Parameter Space</label>
-                    <input type="text" id="designSpace" value="" placeholder="Auto-detected from db.Sim / db.Schema..." onblur="updateMetadata()">
-                    <div id="designSpaceHint" class="meta-hint" style="display:none;"></div>
+                    <label>Design Parameters (canonical identifiers)</label>
+                    <input type="text" id="designParams" class="meta-mono-input" value="period, radius, lambda" placeholder="period, radius, lambda" onblur="updateMetadata()">
+                    <div id="designParamChips" class="meta-chips" style="display:none;"></div>
                 </div>
                 <div class="field">
-                    <label>Target Metrics</label>
-                    <input type="text" id="metricNames" value="" placeholder="Auto-detected from db.Sim / db.Pred..." onblur="updateMetadata()">
-                    <div id="metricChips" class="meta-chips" style="display:none;"></div>
+                    <label>Target Metrics (canonical identifiers)</label>
+                    <input type="text" id="targetMetrics" class="meta-mono-input" value="Abs, EF_max, EE_V, EE_S" placeholder="Abs, EF_max, EE_V, EE_S" onblur="updateMetadata()">
+                    <div id="targetMetricChips" class="meta-chips" style="display:none;"></div>
                 </div>
                 <div class="field">
                     <label>Description / Notes</label>

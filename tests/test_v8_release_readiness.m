@@ -30,7 +30,7 @@ function test_v8_release_readiness()
     db = createDatabaseStruct(ProjectName="REE-AuNPoM-Hex");
     assert(string(db.Global.SoftwareVersion) == "8.0.0", "db.Global.SoftwareVersion must match 8.0.0.");
     assert(~isfield(db.Global, "PaperDOI"), "db.Global must not include PaperDOI.");
-    reqGlobalFields = ["Geometry", "Substrate", "Solver", "DesignSpace", "MetricNames"];
+    reqGlobalFields = ["Geometry", "Substrate", "Solver", "DesignParams", "TargetMetrics"];
     for gf = reqGlobalFields
         assert(isfield(db.Global, gf), "db.Global missing required field '%s'.", gf);
     end
