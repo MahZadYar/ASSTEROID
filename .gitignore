@@ -41,3 +41,6 @@ _backup_*
 .idea/
 *.swp
 *~
+
+# Archived Legacy Scripts (kept locally, excluded from Git)
+legacy/
