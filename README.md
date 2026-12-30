@@ -4,6 +4,7 @@
 
 [![MATLAB](https://img.shields.io/badge/MATLAB-R2024a%20%7C%20R2026a-241ec3.svg)](https://www.mathworks.com/products/matlab.html)
 [![Version](https://img.shields.io/badge/Version-8.0.0-7f00e0.svg)](https://github.com/MahZadYar/ASSTEROID/releases)
+[![DOI](https://img.shields.io/badge/Zenodo_DOI-10.5281%2Fzenodo.25794419-7f00e0.svg)](https://doi.org/10.5281/zenodo.25794419)
 [![License: MIT](https://img.shields.io/badge/License-MIT-27928d.svg)](LICENSE)
 [![Companion Data](https://img.shields.io/badge/Dataset-REE--AuNPoM--Hex-c9942c.svg)](#ree-aunpom-hex-three-pillar-ecosystem)
 [![Visual Showcase](https://img.shields.io/badge/Showcase-GitHub%20Pages-27928d.svg)](https://mahzadyar.github.io/REE-AuNPoM-Hex/)
@@ -266,7 +267,7 @@ Full specifications live in [`docs/`](docs/):
 
 ## `REE-AuNPoM-Hex` Three-Pillar Ecosystem
 
-1. **Software Engine (this repository)**: [`MahZadYar/ASSTEROID`](https://github.com/MahZadYar/ASSTEROID) (`v8.0.0`, MIT License).
+1. **Software Engine (this repository)**: [`MahZadYar/ASSTEROID`](https://github.com/MahZadYar/ASSTEROID) (`v8.0.0`, MIT License) · Zenodo `v8.0.0` DOI [`10.5281/zenodo.25794420`](https://doi.org/10.5281/zenodo.25794420) · Concept DOI [`10.5281/zenodo.25794419`](https://doi.org/10.5281/zenodo.25794419).
 2. **Canonical Dataset & Formal Verification Archive**: `REE-AuNPoM-Hex` (CC BY 4.0 datasets / MIT proofs) — `REE-AuNPoM-Hex_database.mat` ($N = 6{,}138$ baseline FEM sweeps, $N = 400{,}650$ surrogate grid, 11 `m|n_p±` basins, 132 primary / 165 total optima, embedded `ray_tensor` model), `REE-AuNPoM-Hex_dataset.h5` (including 54 refined tetrahedral 3D near-field exports), `REE-AuNPoM-Hex_unitcell.mph`, `raw_comsol_sweeps.zip`, and 84 zero-`sorry` Lean 4 theorems.
 3. **Interactive Visual Showcase**: [https://mahzadyar.github.io/REE-AuNPoM-Hex/](https://mahzadyar.github.io/REE-AuNPoM-Hex/) — WebGL 3D `.glb` models, Main/SI figure atlas, and dual-frame spectral movies (S1–S4).
 
@@ -277,6 +278,17 @@ Full specifications live in [`docs/`](docs/):
 Please cite both the `ASSTEROID` software release (see [`CITATION.cff`](CITATION.cff) / [`.zenodo.json`](.zenodo.json)) and the accompanying manuscript:
 
 ```bibtex
+@software{Moussavi2026_ASSTEROID_v8,
+  author    = {Moussavi, Maziar and Tamulevi{\v{c}}ius, Sigitas},
+  title     = {ASSTEROID v8.0.0: Adaptive Sampling, Surrogate Training, Exploration and Refinement for Optimal Inverse Design},
+  year      = {2026},
+  version   = {8.0.0},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25794420},
+  url       = {https://doi.org/10.5281/zenodo.25794420},
+  note      = {Concept (all-versions) DOI: 10.5281/zenodo.25794419}
+}
+
 @article{Moussavi2026_REE_AuNPoM_Hex,
   author  = {Moussavi, Maziar and Tamulevi{\v{c}}ius, Sigitas},
   title   = {Raman Enhancement Efficacy: A Spatially and Spectrally Aware Design Metric for Plasmonic SERS Metasurfaces},
