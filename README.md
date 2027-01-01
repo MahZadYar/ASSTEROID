@@ -268,7 +268,7 @@ Full specifications live in [`docs/`](docs/):
 ## `REE-AuNPoM-Hex` Three-Pillar Ecosystem
 
 1. **Software Engine (this repository)**: [`MahZadYar/ASSTEROID`](https://github.com/MahZadYar/ASSTEROID) (`v8.0.0`, MIT License).
-2. **Canonical Dataset & Formal Verification Archive**: `REE-AuNPoM-Hex` (CC BY 4.0 datasets / MIT proofs) — `REE-AuNPoM-Hex_database.mat` ($N = 6{,}138$ baseline FEM sweeps, $N = 400{,}650$ surrogate grid, 11 `m|n_p±` basins, 132 primary / 165 total optima, embedded `ray_tensor` model), `REE-AuNPoM-Hex_dataset.h5` (including 54 refined tetrahedral 3D near-field exports), `REE-AuNPoM-Hex_unitcell.mph`, `raw_comsol_sweeps.zip`, and 84 zero-`sorry` Lean 4 theorems.
+2. **Canonical Dataset & Formal Verification Archive**: `REE-AuNPoM-Hex` (CC BY 4.0 datasets / MIT proofs) — `REE-AuNPoM-Hex_database.mat` ($N = 6{,}138$ baseline FEM sweeps, $N = 400{,}650$ surrogate grid, 11 `m|n_p±` basins, 132 primary / 165 total optima, embedded `ray_tensor` model), `REE-AuNPoM-Hex_dataset.h5` (including 54 refined tetrahedral 3D near-field exports), `REE-AuNPoM-Hex_unitcell.mph`, `REE-AuNPoM-Hex_raw_comsol_sweeps.zip`, and 84 zero-`sorry` Lean 4 theorems.
 3. **Interactive Visual Showcase**: [https://mahzadyar.github.io/REE-AuNPoM-Hex/](https://mahzadyar.github.io/REE-AuNPoM-Hex/) — WebGL 3D `.glb` models, Main/SI figure atlas, and dual-frame spectral movies (S1–S4).
 
 ---
