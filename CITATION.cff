@@ -12,7 +12,18 @@ authors:
 title: "ASSTEROID: Adaptive Sampling, Surrogate Training, Exploration and Refinement for Optimal Inverse Design"
 abstract: "Publication-release MATLAB inverse-design suite accompanying REE-AuNPoM-Hex ('Raman Enhancement Efficacy: A Spatially and Spectrally Aware Design Metric for Plasmonic SERS Metasurfaces'), featuring a seven-stage MVC GUI and scriptable CLI workflows for COMSOL sweep ingestion, adaptive sampling, dual-frame ray_tensor physics-informed surrogate training, nine-analyte spectral integration, watershed modal-basin optimization with analytical dlgradient MultiStart refinement, headless COMSOL 6.4 LiveLink HDF5 export, and OKHSL visualization."
 version: 8.0.0
+doi: "10.5281/zenodo.25794419"
 date-released: 2027-01-01
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25794419"
+    description: "ASSTEROID Zenodo Concept DOI (all versions)"
+  - type: doi
+    value: "10.5281/zenodo.25870465"
+    description: "ASSTEROID v8.0.0 Zenodo Version DOI"
+  - type: doi
+    value: "10.5281/zenodo.25870476"
+    description: "Companion REE-AuNPoM-Hex v1.0.0 Dataset DOI (pre-reserved; opens publicly upon ACS Nano publication)"
 license: MIT
 url: "https://github.com/MahZadYar/ASSTEROID"
 repository-code: "https://github.com/MahZadYar/ASSTEROID"
